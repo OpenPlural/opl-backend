@@ -58,7 +58,6 @@ async fn do_sync_front(pool: &DatabasePool, tx: Option<DatabaseTransaction<'_>>,
         if local_front.id == 0 {
             let id = crate::database::front::add_front_entry(transaction.as_mut(), &local_front).await?;
             local_front.id = id;
-            println!("create front {local_front:?} at {id}");
             created_front_ids.push(id);
             server_fronts.push(local_front);
         } else if let Some(server_front) = server_fronts.iter_mut().find(|f| f.id == local_front.id) {
