@@ -226,7 +226,8 @@ async fn main() -> std::io::Result<()> {
                             )
                             .service(
                                 scope("/notification")
-                                    .service(subscribe)
+                                    .service(subscribe_fcm)
+                                    .service(subscribe_web_push)
                             )
                             .service(
                                 scope("/pluralkit")
