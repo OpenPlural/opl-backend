@@ -16,10 +16,12 @@ pub mod analytics;
 pub mod gallery;
 pub mod cdn;
 pub mod pluralkit;
+pub mod chat;
 
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
+use anyhow::anyhow;
 use sqlx::mysql::MySqlRow;
 use sqlx::{AssertSqlSafe, Decode, Executor, MySql, MySqlConnection, MySqlPool, Row, SqlSafeStr, SqlStr, Transaction, Type};
 use crate::error::WebError;
@@ -39,7 +41,7 @@ pub fn to_web_error(err: anyhow::Error) -> WebError {
     WebError::DatabaseError(err)
 }
 
-pub(in crate::database) fn list_to_map<'a, K, V>(rows: &'a Vec<MySqlRow>, key: &str, value: &str, capacity: usize) -> HashMap<K, Vec<V>>
+fn list_to_map<'a, K, V>(rows: &'a Vec<MySqlRow>, key: &str, value: &str, capacity: usize) -> HashMap<K, Vec<V>>
 where
     K: Type<MySql> + Decode<'a, MySql> + Eq + Hash,
     V: Type<MySql> + Decode<'a, MySql> + Ord + Eq + Hash,
@@ -52,4 +54,21 @@ where
     }
     map.values_mut().for_each(|list| list.sort());
     map
+}
+
+fn try_map_list<F, T>(rows: Vec<MySqlRow>, mapper: F) -> DatabaseResult<Vec<T>>
+where
+    F: Fn(MySqlRow) -> Result<T, serde_json::Error>,
+{
+    let len = rows.len();
+    let res = rows.into_iter().try_fold(Vec::with_capacity(len), |mut acc, row| {
+        match mapper(row) {
+            Ok(t) => {
+                acc.push(t);
+                Ok(acc)
+            }
+            Err(err) => Err(err)
+        }
+    });
+    res.map_err(|e| anyhow!(e))
 }

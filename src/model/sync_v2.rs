@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use crate::model::chat::{ChatChannel, ChatChannelId, ChatMessage, ChatMessageId};
 use crate::model::fields::{CustomField, CustomFieldDataId, CustomFieldDataValue, CustomFieldId};
 use crate::model::folder::{Folder, FolderId};
 use crate::model::front::{FrontEntry, FrontEntryId};
@@ -49,6 +50,10 @@ pub struct SyncIds {
     pub poll_answers: Vec<PollAnswerId>,
     #[serde(rename = "photoAlbums")]
     pub photo_albums: Vec<PhotoAlbumId>,
+    #[serde(rename = "chatChannels")]
+    pub chat_channels: Vec<ChatChannelId>,
+    #[serde(rename = "chatMessages")]
+    pub chat_messages: Vec<ChatMessageId>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -63,6 +68,10 @@ pub struct SyncUpdates {
     pub poll_answers: Vec<PollAnswer>,
     #[serde(rename = "photoAlbums")]
     pub photo_albums: Vec<PhotoAlbum>,
+    #[serde(rename = "chatChannels")]
+    pub chat_channels: Vec<ChatChannel>,
+    #[serde(rename = "chatMessages")]
+    pub chat_messages: Vec<ChatMessage>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -122,7 +131,8 @@ macro_rules! impl_maybe_empty {
                 self.folders.is_empty() && self.members.is_empty() &&
                     self.fields.is_empty() && self.field_values.is_empty() &&
                     self.polls.is_empty() && self.poll_answers.is_empty() &&
-                    self.photo_albums.is_empty()
+                    self.photo_albums.is_empty() && self.chat_channels.is_empty() &&
+                    self.chat_messages.is_empty()
             }
         })*
     };
