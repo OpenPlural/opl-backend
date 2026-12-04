@@ -35,6 +35,15 @@ pub async fn get_photo_albums(pool: &DatabasePool, user_id: UserId) -> DatabaseR
     albums.map_err(|err| anyhow!(err))
 }
 
+pub async fn get_photo_album_member_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<MemberId>> {
+    let ids = query("SELECT MemberId FROM PhotoAlbum WHERE UserId = ?")
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(ids.into_iter().map(|row| row.get(0)).collect())
+}
+
 pub async fn get_updated_photo_albums(pool: &DatabasePool, user_id: UserId, newer_than: &DateTime<Utc>) -> DatabaseResult<Vec<PhotoAlbum>> {
     let updated = query("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, UpdatedAt FROM PhotoAlbum WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)

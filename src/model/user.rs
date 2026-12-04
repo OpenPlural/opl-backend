@@ -1,6 +1,6 @@
 use crate::model::folder::ViewedFolder;
 use crate::model::front::ViewedFrontEntry;
-use crate::model::member::ViewedMember;
+use crate::model::member::{MemberId, ViewedMember};
 use serde::{Deserialize, Serialize};
 use crate::model::{validate_color_range, validate_string_length};
 
@@ -51,4 +51,6 @@ pub struct ExtendedUserInfo {
     pub members: Option<Vec<ViewedMember>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub front: Option<Vec<ViewedFrontEntry>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub galleries: Option<Vec<MemberId>>,
 }

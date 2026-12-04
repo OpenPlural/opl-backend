@@ -8,6 +8,7 @@ use crate::AppState;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, post, HttpRequest};
 use serde_json::json;
+use crate::model::member::ViewedMember;
 
 #[get("/self")]
 pub async fn get_self_user(req: HttpRequest, data: Data<AppState>) -> WebResult {
@@ -28,9 +29,10 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
     let friend_viewer = token.as_friend_viewer(user_id);
 
     if let Some((user, _)) = crate::database::user::get_user_by_id(&data.pool, user_id, token.user_id == user_id).await.map_err(to_web_error)? {
-        let (folders, members, front) = if permission_level >= PERMISSION_LEVEL_MEMBERS {
+        let (folders, members, galleries, front) = if permission_level >= PERMISSION_LEVEL_MEMBERS {
             let folders = crate::database::folder::get_folders(&data.pool, user_id, friend_viewer).await.map_err(to_web_error)?;
             let members = crate::database::member::get_members(&data.pool, user_id, friend_viewer).await.map_err(to_web_error)?;
+            let galleries = crate::database::gallery::get_photo_album_member_ids(&data.pool, user_id).await.map_err(to_web_error)?;
             let front = if permission_level >= PERMISSION_LEVEL_FRONT {
                 let front = crate::database::front::get_current_front_entries(&data.pool, user_id, friend_viewer).await.map_err(to_web_error)?;
                 let front: Vec<ViewedFrontEntry> = front.into_iter().map(Into::into).collect();
@@ -40,7 +42,7 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
             };
 
             let folders = folders.into_iter().map(Into::into).collect();
-            let members = members.into_iter()
+            let members: Vec<ViewedMember> = members.into_iter()
                 .filter(|m| {
                     if !m.custom {
                         return true;
@@ -52,16 +54,20 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
                 })
                 .map(Into::into)
                 .collect();
+            let galleries = galleries.into_iter()
+                .filter(|id| members.iter().find(|m| m.id == *id).is_none())
+                .collect();
 
-            (Some(folders), Some(members), front)
+            (Some(folders), Some(members), Some(galleries), front)
         } else {
-            (None, None, None)
+            (None, None, None, None)
         };
         ok(ExtendedUserInfo {
             user,
             folders,
             members,
             front,
+            galleries,
         })
     } else {
         not_found()
