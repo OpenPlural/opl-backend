@@ -44,6 +44,24 @@ pub async fn get_field_by_id(pool: &DatabasePool, field_id: CustomFieldId, user_
     Ok(res.map(field))
 }
 
+pub async fn get_fields_by_ids(pool: &DatabasePool, field_ids: &Vec<CustomFieldId>, user_id: UserId) -> DatabaseResult<Vec<CustomField>> {
+    if field_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = field_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, UserId, Sort, Name, DataType, Config, UpdatedAt FROM CustomField WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in field_ids {
+        query = query.bind(id);
+    }
+    let fields = query
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(fields.into_iter().map(field).collect())
+}
+
 pub async fn create_field<'a, E: DatabaseExecutor<'a>>(executor: E, field: &CustomField) -> DatabaseResult<CustomFieldId> {
     let id = query("INSERT INTO CustomField (UserId, Sort, Name, DataType, Config) VALUES (?, ?, ?, ?, ?) RETURNING ID")
         .bind(field.user_id)
@@ -200,6 +218,24 @@ pub async fn get_field_value_by_id(pool: &DatabasePool, value_id: CustomFieldDat
         .await?;
 
     Ok(res.map(field_value))
+}
+
+pub async fn get_field_values_by_ids(pool: &DatabasePool, value_ids: &Vec<CustomFieldDataId>, user_id: UserId) -> DatabaseResult<Vec<CustomFieldDataValue>> {
+    if value_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = value_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, UserId, FieldId, MemberId, DataValue, UpdatedAt FROM CustomFieldData WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in value_ids {
+        query = query.bind(id);
+    }
+    let values = query
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(values.into_iter().map(field_value).collect())
 }
 
 pub async fn create_field_value<'a, E: DatabaseExecutor<'a>>(executor: E, value: &CustomFieldDataValue) -> DatabaseResult<CustomFieldDataId> {

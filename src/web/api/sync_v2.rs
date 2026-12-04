@@ -73,7 +73,7 @@ async fn do_sync_front(pool: &DatabasePool, tx: Option<DatabaseTransaction<'_>>,
 }
 
 macro_rules! sync_resource {
-    ($pool:expr, $user:expr, $body:expr, $tx:expr, $field:ident, $db:ident, $ids:ident, $updates:ident, $create:ident, $update:ident, $delete:ident) => {
+    ($pool:expr, $user:expr, $body:expr, $tx:expr, $field:ident, $db:ident, $ids:ident, $updates:ident, $getter:ident, $create:ident, $update:ident, $delete:ident) => {
         sync(
             $user,
             $body.known.$field,
@@ -81,9 +81,27 @@ macro_rules! sync_resource {
             $body.updated.$field,
             crate::database::$db::$ids($pool, $user).await?,
             crate::database::$db::$updates($pool, $user, &$body.time).await?,
+            async |ids| crate::database::$db::$getter($pool, ids, $user).await,
             async |tx, t| crate::database::$db::$create(tx, t).await,
             async |tx, t| crate::database::$db::$update(tx, t).await,
             async |tx, ids| crate::database::$db::$delete(tx, ids, $user).await,
+            None,
+            $tx,
+        ).await?
+    };
+    ($pool:expr, $user:expr, $body:expr, $tx:expr, $field:ident, $db:ident, $ids:ident, $updates:ident, $getter:ident, $create:ident, $update:ident, $delete:ident, $max_local_known:expr) => {
+        sync(
+            $user,
+            $body.known.$field,
+            $body.deleted.$field,
+            $body.updated.$field,
+            crate::database::$db::$ids($pool, $user).await?,
+            crate::database::$db::$updates($pool, $user, &$body.time).await?,
+            async |ids| crate::database::$db::$getter($pool, ids, $user).await,
+            async |tx, t| crate::database::$db::$create(tx, t).await,
+            async |tx, t| crate::database::$db::$update(tx, t).await,
+            async |tx, ids| crate::database::$db::$delete(tx, ids, $user).await,
+            Some($max_local_known),
             $tx,
         ).await?
     };
@@ -93,13 +111,15 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
     let time = crate::database::time::get_database_time(pool).await?;
 
     let mut transaction = pool.begin().await?;
-    let (created_folders, updated_folders, deleted_folders) = sync_resource!(pool, user.id, body, transaction.as_mut(), folders, folder, get_folder_ids, get_updated_folders, create_folder, edit_folder, delete_folders);
-    let (created_members, updated_members, deleted_members) = sync_resource!(pool, user.id, body, transaction.as_mut(), members, member, get_member_ids, get_updated_members, create_member_with_folders, edit_member_with_folders, delete_members);
-    let (created_fields, updated_fields, deleted_fields) = sync_resource!(pool, user.id, body, transaction.as_mut(), fields, fields, get_field_ids, get_updated_fields, create_field, edit_field, delete_fields);
-    let (created_field_values, updated_field_values, deleted_field_values) = sync_resource!(pool, user.id, body, transaction.as_mut(), field_values, fields, get_field_value_ids, get_updated_field_values, create_field_value, edit_field_value, clear_field_values);
-    let (created_polls, updated_polls, deleted_polls) = sync_resource!(pool, user.id, body, transaction.as_mut(), polls, poll, get_poll_ids, get_updated_polls, create_poll, edit_poll, delete_polls);
-    let (created_poll_answers, updated_poll_answers, deleted_poll_answers) = sync_resource!(pool, user.id, body, transaction.as_mut(), poll_answers, poll, get_poll_answer_ids, get_updated_poll_answers, create_poll_answer, edit_poll_answer, delete_poll_answers);
-    let (created_photo_albums, updated_photo_albums, deleted_photo_albums) = sync_resource!(pool, user.id, body, transaction.as_mut(), photo_albums, gallery, get_photo_album_ids, get_updated_photo_albums, create_photo_album, edit_photo_album, delete_photo_albums);
+    let (created_folders, updated_folders, deleted_folders) = sync_resource!(pool, user.id, body, transaction.as_mut(), folders, folder, get_folder_ids, get_updated_folders, get_folders_by_ids, create_folder, edit_folder, delete_folders);
+    let (created_members, updated_members, deleted_members) = sync_resource!(pool, user.id, body, transaction.as_mut(), members, member, get_member_ids, get_updated_members, get_members_by_ids, create_member_with_folders, edit_member_with_folders, delete_members);
+    let (created_fields, updated_fields, deleted_fields) = sync_resource!(pool, user.id, body, transaction.as_mut(), fields, fields, get_field_ids, get_updated_fields, get_fields_by_ids, create_field, edit_field, delete_fields);
+    let (created_field_values, updated_field_values, deleted_field_values) = sync_resource!(pool, user.id, body, transaction.as_mut(), field_values, fields, get_field_value_ids, get_updated_field_values, get_field_values_by_ids, create_field_value, edit_field_value, clear_field_values);
+    let (created_polls, updated_polls, deleted_polls) = sync_resource!(pool, user.id, body, transaction.as_mut(), polls, poll, get_poll_ids, get_updated_polls, get_polls_by_ids, create_poll, edit_poll, delete_polls);
+    let (created_poll_answers, updated_poll_answers, deleted_poll_answers) = sync_resource!(pool, user.id, body, transaction.as_mut(), poll_answers, poll, get_poll_answer_ids, get_updated_poll_answers, get_poll_answers_by_ids, create_poll_answer, edit_poll_answer, delete_poll_answers);
+    let (created_photo_albums, updated_photo_albums, deleted_photo_albums) = sync_resource!(pool, user.id, body, transaction.as_mut(), photo_albums, gallery, get_photo_album_ids, get_updated_photo_albums, get_photo_albums_by_ids, create_photo_album, edit_photo_album, delete_photo_albums);
+    let (created_chat_channels, updated_chat_channels, deleted_chat_channels) = sync_resource!(pool, user.id, body, transaction.as_mut(), chat_channels, chat, get_chat_channel_ids, get_updated_chat_channels, get_chat_channels_by_ids, create_chat_channel, edit_chat_channel, delete_chat_channels);
+    let (created_chat_messages, updated_chat_messages, deleted_chat_messages) = sync_resource!(pool, user.id, body, transaction.as_mut(), chat_messages, chat, get_chat_message_ids, get_updated_chat_messages, get_chat_messages_by_ids, create_chat_message, edit_chat_message, delete_chat_messages, 100);
 
     let (created_front, server_front) = do_sync_front(pool, Some(transaction), user.id, body.front).await?;
 
@@ -115,6 +135,8 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
             polls: deleted_polls,
             poll_answers: deleted_poll_answers,
             photo_albums: deleted_photo_albums,
+            chat_channels: deleted_chat_channels,
+            chat_messages: deleted_chat_messages,
         },
         assign: SyncIds {
             folders: created_folders,
@@ -124,6 +146,8 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
             polls: created_polls,
             poll_answers: created_poll_answers,
             photo_albums: created_photo_albums,
+            chat_channels: created_chat_channels,
+            chat_messages: created_chat_messages,
         },
         update: SyncUpdates {
             folders: updated_folders,
@@ -133,25 +157,30 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
             polls: updated_polls,
             poll_answers: updated_poll_answers,
             photo_albums: updated_photo_albums,
+            chat_channels: updated_chat_channels,
+            chat_messages: updated_chat_messages,
         },
         assign_front: created_front,
         front: server_front,
     })
 }
 
-async fn sync<T: Syncable, CreFn, UpdFn, DelFn>(
+async fn sync<T: Syncable, GetFn, CreFn, UpdFn, DelFn>(
     user_id: UserId,
     local_known: Vec<i64>,
     mut local_deleted: Vec<i64>,
     local_updated: Vec<T>,
     mut remote_known: Vec<i64>,
     mut remote_updated: Vec<T>,
+    mut getter_fn: GetFn,
     mut create_fn: CreFn,
     mut update_fn: UpdFn,
     delete_fn: DelFn,
+    max_local_known: Option<usize>,
     tx: &mut DatabaseConnection,
 ) -> DatabaseResult<(Vec<i64>, Vec<T>, Vec<i64>)>
 where
+    GetFn: AsyncFnMut(&Vec<i64>) -> DatabaseResult<Vec<T>>,
     CreFn: AsyncFnMut(&mut DatabaseConnection, &T) -> DatabaseResult<i64>,
     UpdFn: AsyncFnMut(&mut DatabaseConnection, &T) -> DatabaseResult<()>,
     DelFn: AsyncFnOnce(&mut DatabaseConnection, Vec<i64>) -> DatabaseResult<()>,
@@ -185,5 +214,25 @@ where
 
     remote_updated.retain(|t| !update_ids.contains(&t.id()));
 
-    Ok((create_ids, remote_updated, push_delete))
+    let mut push_updates = remote_updated;
+    let mut only_remote_known: Vec<i64> = remote_known.iter().filter(|id| !local_known.contains(id)).cloned().collect();
+    if !only_remote_known.is_empty() {
+        if let Some(max_local_known) = max_local_known {
+            let truncate_size = max_local_known as isize - local_known.len() as isize;
+            if truncate_size >= 0 {
+                let truncate_size = truncate_size as usize;
+                if truncate_size > only_remote_known.len() {
+                    only_remote_known.sort();
+                    only_remote_known.reverse();
+                    only_remote_known.truncate(truncate_size);
+                }
+            } else {
+                only_remote_known.clear();
+            }
+        }
+
+        push_updates.extend(getter_fn(&only_remote_known).await?)
+    }
+
+    Ok((create_ids, push_updates, push_delete))
 }

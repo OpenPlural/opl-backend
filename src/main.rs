@@ -46,6 +46,7 @@ use crate::web::admin::user::{disable_user, enable_user, export_user, get_all_us
 use crate::web::api::analytics::get_analytics;
 use crate::web::api::apikey::{create_api_key, delete_api_key, get_api_keys};
 use crate::web::api::cdn::{get_avatar, upload_avatar};
+use crate::web::api::chat::{create_chat_channel, create_chat_message, delete_chat_channel, delete_chat_message, edit_chat_channel, edit_chat_message, get_chat_channel, get_chat_channels, get_chat_messages};
 use crate::web::api::export::export;
 use crate::web::api::fields::{clear_field_value, create_field, create_field_value, delete_field, edit_field, get_field, get_field_privacy, get_field_value, get_field_values, get_fields, get_specific_field_values, update_field_value};
 use crate::web::api::import::import;
@@ -146,6 +147,18 @@ async fn main() -> std::io::Result<()> {
                                     .app_data(PayloadConfig::new(2097152))
                                     .service(upload_avatar)
                                     .service(get_avatar)
+                            )
+                            .service(
+                                scope("/chat")
+                                    .service(get_chat_channels)
+                                    .service(get_chat_channel)
+                                    .service(create_chat_channel)
+                                    .service(delete_chat_channel)
+                                    .service(edit_chat_channel)
+                                    .service(get_chat_messages)
+                                    .service(create_chat_message)
+                                    .service(delete_chat_message)
+                                    .service(edit_chat_message)
                             )
                             .service(
                                 scope("/export")

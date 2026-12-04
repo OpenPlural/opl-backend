@@ -2,7 +2,7 @@ use anyhow::anyhow;
 use chrono::{DateTime, Utc};
 use sqlx::mysql::MySqlRow;
 use sqlx::{query, Row};
-use crate::database::{assert_sql_safe, DatabaseExecutor, DatabasePool, DatabaseResult};
+use crate::database::{assert_sql_safe, DatabaseExecutor, DatabasePool, DatabaseResult, try_map_list};
 use crate::model::poll::{Poll, PollAnswer, PollAnswerId, PollId};
 use crate::model::user::UserId;
 
@@ -22,17 +22,8 @@ pub async fn get_updated_polls(pool: &DatabasePool, user_id: UserId, newer_than:
         .fetch_all(pool.as_ref())
         .await?;
 
-    let len = updated.len();
-    let updated = updated.into_iter().try_fold(Vec::with_capacity(len), |mut acc, row| {
-        match poll(row) {
-            Ok(poll) => {
-                acc.push(poll);
-                Ok(acc)
-            }
-            Err(err) => Err(err)
-        }
-    });
-    updated.map_err(|err| anyhow!(err))
+
+    try_map_list(updated, |row| poll(row))
 }
 
 pub async fn get_polls(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<Poll>> {
@@ -41,17 +32,7 @@ pub async fn get_polls(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<V
         .fetch_all(pool.as_ref())
         .await?;
 
-    let len = polls.len();
-    let polls = polls.into_iter().try_fold(Vec::with_capacity(len), |mut acc, row| {
-        match poll(row) {
-            Ok(poll) => {
-                acc.push(poll);
-                Ok(acc)
-            }
-            Err(err) => Err(err)
-        }
-    });
-    polls.map_err(|err| anyhow!(err))
+    try_map_list(polls, |row| poll(row))
 }
 
 pub async fn get_poll_by_id(pool: &DatabasePool, poll_id: PollId, user_id: UserId) -> DatabaseResult<Option<Poll>> {
@@ -62,6 +43,24 @@ pub async fn get_poll_by_id(pool: &DatabasePool, poll_id: PollId, user_id: UserI
         .await?;
 
     row.map(poll).transpose().map_err(|err| anyhow!(err))
+}
+
+pub async fn get_polls_by_ids(pool: &DatabasePool, poll_ids: &Vec<PollId>, user_id: UserId) -> DatabaseResult<Vec<Poll>> {
+    if poll_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = poll_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, UserId, Name, Description, CustomOptions, AllowAbstain, AllowVeto, OpenUntil, UpdatedAt FROM Poll WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in poll_ids {
+        query = query.bind(id);
+    }
+    let polls = query
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    try_map_list(polls, |row| poll(row))
 }
 
 pub async fn create_poll<'a, E: DatabaseExecutor<'a>>(executor: E, poll: &Poll) -> DatabaseResult<PollId> {
@@ -174,6 +173,34 @@ pub async fn get_poll_answers_by_user_id(pool: &DatabasePool, user_id: UserId) -
 pub async fn get_poll_answers(pool: &DatabasePool, poll_id: PollId, user_id: UserId) -> DatabaseResult<Vec<PollAnswer>> {
     let answers = query("SELECT ID, UserId, PollId, MemberId, Answer, Comment, UpdatedAt FROM PollAnswer WHERE PollId = ? AND UserId = ?")
         .bind(poll_id)
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(answers.into_iter().map(|row| {
+        PollAnswer {
+            id: row.get("ID"),
+            user_id: row.get("UserId"),
+            poll_id: row.get("PollId"),
+            member_id: row.get("MemberId"),
+            answer: row.get("Answer"),
+            comment: row.get("Comment"),
+            updated_at: row.get("UpdatedAt"),
+        }
+    }).collect())
+}
+
+pub async fn get_poll_answers_by_ids(pool: &DatabasePool, answer_ids: &Vec<PollAnswerId>, user_id: UserId) -> DatabaseResult<Vec<PollAnswer>> {
+    if answer_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = answer_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, UserId, PollId, MemberId, Answer, Comment, UpdatedAt FROM PollAnswer WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in answer_ids {
+        query = query.bind(id);
+    }
+    let answers = query
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;

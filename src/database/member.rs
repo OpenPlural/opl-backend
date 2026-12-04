@@ -174,6 +174,47 @@ WHERE MemberId = ? AND UserId = ? AND EXISTS (
     Ok(Some(member(res, member_id, folders.into_iter().map(|row| row.get(0)).collect())))
 }
 
+pub async fn get_members_by_ids(pool: &DatabasePool, member_ids: &Vec<MemberId>, user_id: UserId) -> DatabaseResult<Vec<Member>> {
+    if member_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = member_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in member_ids {
+        query = query.bind(id);
+    }
+    let members = query
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    let folders = {
+        let placeholders = member_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+        let sql = format!("SELECT MemberId, FolderId FROM MemberFolder WHERE MemberId IN ({placeholders}) AND UserId = ?");
+        let mut query = sqlx::query(assert_sql_safe(sql));
+        for id in member_ids {
+            query = query.bind(id);
+        }
+        query
+            .bind(user_id)
+            .fetch_all(pool.as_ref())
+            .await?
+    };
+
+    Ok(members.into_iter().map(|row| {
+        let id = row.get("ID");
+        let folders = folders.iter()
+            .filter(|row| {
+                let member_id: MemberId = row.get(0);
+                member_id == id
+            })
+            .map(|row| row.get(1))
+            .collect();
+        member(row, id, folders)
+    }).collect())
+}
+
 pub async fn create_member<'a, E: DatabaseExecutor<'a>>(executor: E, member: &Member) -> DatabaseResult<MemberId> {
     let id = query("INSERT INTO Member (UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, Archived, Custom) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ID")
         .bind(member.user_id)
