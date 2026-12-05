@@ -2,6 +2,7 @@ pub mod user;
 pub mod session;
 pub mod friend;
 pub mod member;
+pub mod member_board;
 pub mod member_note;
 pub mod front;
 pub mod folder;

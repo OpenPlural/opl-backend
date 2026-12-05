@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 pub mod auth;
 pub mod folder;
 pub mod member;
+pub mod member_board;
 pub mod member_note;
 pub mod friend;
 pub mod user;
