@@ -40,7 +40,7 @@ impl Syncable for MemberBoardMessage {
 
 impl Validator for MemberBoardMessage {
     fn validate(&self) -> Result<(), String> {
-        validate_string_length("MemberBoardMessage", "text", &self.text, Some(1), Some(65535), false)?;
+        validate_string_length("MemberBoardMessage", "text", &self.text, Some(1), Some(1000), false)?;
         Ok(())
     }
 }
