@@ -6,6 +6,7 @@ use crate::model::folder::{Folder, FolderId};
 use crate::model::front::{FrontEntry, FrontEntryId};
 use crate::model::gallery::{PhotoAlbum, PhotoAlbumId};
 use crate::model::member::{Member, MemberId};
+use crate::model::member_note::{MemberNote, MemberNoteId};
 use crate::model::poll::{Poll, PollAnswer, PollAnswerId, PollId};
 use crate::model::user::{UserId, UserInfo};
 use crate::model::Validator;
@@ -42,6 +43,8 @@ pub struct SyncResponse {
 pub struct SyncIds {
     pub folders: Vec<FolderId>,
     pub members: Vec<MemberId>,
+    #[serde(rename = "memberNotes")]
+    pub member_notes: Vec<MemberNoteId>,
     pub fields: Vec<CustomFieldId>,
     #[serde(rename = "fieldValues")]
     pub field_values: Vec<CustomFieldDataId>,
@@ -60,6 +63,8 @@ pub struct SyncIds {
 pub struct SyncUpdates {
     pub folders: Vec<Folder>,
     pub members: Vec<Member>,
+    #[serde(rename = "memberNotes")]
+    pub member_notes: Vec<MemberNote>,
     pub fields: Vec<CustomField>,
     #[serde(rename = "fieldValues")]
     pub field_values: Vec<CustomFieldDataValue>,
@@ -90,11 +95,14 @@ impl Validator for SyncUpdates {
     fn validate(&self) -> Result<(), String> {
         self.folders.iter().try_for_each(|folder| folder.validate())?;
         self.members.iter().try_for_each(|member| member.validate())?;
+        self.member_notes.iter().try_for_each(|note| note.validate())?;
         self.fields.iter().try_for_each(|field| field.validate())?;
         self.field_values.iter().try_for_each(|field| field.validate())?;
         self.polls.iter().try_for_each(|poll| poll.validate())?;
         self.poll_answers.iter().try_for_each(|poll| poll.validate())?;
         self.photo_albums.iter().try_for_each(|photo| photo.validate())?;
+        self.chat_channels.iter().try_for_each(|chat| chat.validate())?;
+        self.chat_messages.iter().try_for_each(|message| message.validate())?;
         Ok(())
     }
 }
@@ -129,10 +137,10 @@ macro_rules! impl_maybe_empty {
         $(impl MaybeEmpty for $t {
             fn is_empty(&self) -> bool {
                 self.folders.is_empty() && self.members.is_empty() &&
-                    self.fields.is_empty() && self.field_values.is_empty() &&
-                    self.polls.is_empty() && self.poll_answers.is_empty() &&
-                    self.photo_albums.is_empty() && self.chat_channels.is_empty() &&
-                    self.chat_messages.is_empty()
+                    self.member_notes.is_empty() && self.fields.is_empty() &&
+                    self.field_values.is_empty() && self.polls.is_empty() &&
+                    self.poll_answers.is_empty() && self.photo_albums.is_empty() &&
+                    self.chat_channels.is_empty() && self.chat_messages.is_empty()
             }
         })*
     };

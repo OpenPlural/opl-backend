@@ -13,7 +13,7 @@ pub struct PhotoAlbum {
     pub id: PhotoAlbumId,
     #[serde(skip)]
     pub user_id: UserId,
-    #[serde(skip_deserializing, rename = "memberId")]
+    #[serde(rename = "memberId", default)]
     pub member_id: MemberId,
     #[serde(deserialize_with = "crate::numberstring::deserialize")]
     pub sort: u16,
