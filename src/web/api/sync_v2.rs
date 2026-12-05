@@ -113,6 +113,7 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
     let mut transaction = pool.begin().await?;
     let (created_folders, updated_folders, deleted_folders) = sync_resource!(pool, user.id, body, transaction.as_mut(), folders, folder, get_folder_ids, get_updated_folders, get_folders_by_ids, create_folder, edit_folder, delete_folders);
     let (created_members, updated_members, deleted_members) = sync_resource!(pool, user.id, body, transaction.as_mut(), members, member, get_member_ids, get_updated_members, get_members_by_ids, create_member_with_folders, edit_member_with_folders, delete_members);
+    let (created_member_notes, updated_member_notes, deleted_member_notes) = sync_resource!(pool, user.id, body, transaction.as_mut(), member_notes, member_note, get_member_note_ids, get_updated_member_notes, get_member_notes_by_ids, create_member_note, edit_member_note, delete_member_notes);
     let (created_fields, updated_fields, deleted_fields) = sync_resource!(pool, user.id, body, transaction.as_mut(), fields, fields, get_field_ids, get_updated_fields, get_fields_by_ids, create_field, edit_field, delete_fields);
     let (created_field_values, updated_field_values, deleted_field_values) = sync_resource!(pool, user.id, body, transaction.as_mut(), field_values, fields, get_field_value_ids, get_updated_field_values, get_field_values_by_ids, create_field_value, edit_field_value, clear_field_values);
     let (created_polls, updated_polls, deleted_polls) = sync_resource!(pool, user.id, body, transaction.as_mut(), polls, poll, get_poll_ids, get_updated_polls, get_polls_by_ids, create_poll, edit_poll, delete_polls);
@@ -130,6 +131,7 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
         delete: SyncIds {
             folders: deleted_folders,
             members: deleted_members,
+            member_notes: deleted_member_notes,
             fields: deleted_fields,
             field_values: deleted_field_values,
             polls: deleted_polls,
@@ -141,6 +143,7 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
         assign: SyncIds {
             folders: created_folders,
             members: created_members,
+            member_notes: created_member_notes,
             fields: created_fields,
             field_values: created_field_values,
             polls: created_polls,
@@ -152,6 +155,7 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
         update: SyncUpdates {
             folders: updated_folders,
             members: updated_members,
+            member_notes: updated_member_notes,
             fields: updated_fields,
             field_values: updated_field_values,
             polls: updated_polls,

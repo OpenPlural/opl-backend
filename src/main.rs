@@ -19,7 +19,7 @@ use crate::middleware::authenticator_mw;
 use crate::web::api::folder::{create_folder, delete_folder, edit_folder, get_folder, get_folder_privacy, get_folders, set_folder_privacy};
 use crate::web::api::friend::{accept_friend_request, cancel_friend_request, decline_friend_request, get_friend_privacy, get_friends, get_incoming_friend_requests, get_outgoing_friend_requests, get_settings, send_friend_request, unfriend, update_settings};
 use crate::web::api::front::{add_front_entry, delete_front_entry, edit_front_entry, get_front_entries, get_front_entry, get_front_history, get_front_history_by_date_range};
-use crate::web::api::member::{create_member, create_photo_album, delete_member, delete_photo_album, delete_photo_album_by_id, edit_member, edit_member_folders, edit_photo_album, get_member, get_member_field_values, get_member_fields, get_member_front_entry, get_member_front_history, get_member_gallery, get_member_privacy, get_members, get_photo_album_privacy};
+use crate::web::api::member::{create_member, create_member_note, create_photo_album, delete_member, delete_member_note, delete_photo_album, delete_photo_album_by_id, edit_member, edit_member_folders, edit_member_note, edit_photo_album, get_member, get_member_field_values, get_member_fields, get_member_front_entry, get_member_front_history, get_member_gallery, get_member_notes, get_member_privacy, get_members, get_photo_album_privacy};
 use crate::web::api::session::{get_sessions, initialize_virtual_session, invalidate_current_session, invalidate_session};
 use crate::web::api::sync::sync;
 use crate::web::api::user::{change_friend_code, edit_user, get_self_user, get_user, get_username};
@@ -229,6 +229,10 @@ async fn main() -> std::io::Result<()> {
                                     .service(get_member_fields)
                                     .service(get_member_front_history)
                                     .service(get_member_front_entry)
+                                    .service(get_member_notes)
+                                    .service(create_member_note)
+                                    .service(delete_member_note)
+                                    .service(edit_member_note)
                                     .service(get_member_gallery)
                                     .service(create_photo_album)
                                     .service(delete_photo_album)
