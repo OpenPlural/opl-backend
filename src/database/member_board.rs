@@ -17,7 +17,7 @@ pub async fn get_member_board_message_ids(pool: &DatabasePool, user_id: UserId) 
 }
 
 pub async fn get_updated_member_board_messages(pool: &DatabasePool, user_id: UserId, newer_than: &DateTime<Utc>) -> DatabaseResult<Vec<MemberBoardMessage>> {
-    let updated = query("SELECT ID, UserId, MemberId, AuthorId, Text, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND UpdatedAt > ?")
+    let updated = query("SELECT ID, UserId, MemberId, AuthorId, Text, HasRead, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(newer_than)
         .fetch_all(pool.as_ref())
@@ -31,7 +31,7 @@ pub async fn get_member_board_messages_by_ids(pool: &DatabasePool, message_ids: 
         return Ok(vec![]);
     }
     let placeholders = message_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
-    let sql = format!("SELECT ID, UserId, MemberId, AuthorId, Text, SentAt, UpdatedAt FROM MemberBoardMessage WHERE ID IN ({placeholders}) AND UserId = ?");
+    let sql = format!("SELECT ID, UserId, MemberId, AuthorId, Text, HasRead, SentAt, UpdatedAt FROM MemberBoardMessage WHERE ID IN ({placeholders}) AND UserId = ?");
     let mut query = query(assert_sql_safe(sql));
     for id in message_ids {
         query = query.bind(id);
@@ -45,7 +45,7 @@ pub async fn get_member_board_messages_by_ids(pool: &DatabasePool, message_ids: 
 }
 
 pub async fn get_member_board_messages(pool: &DatabasePool, user_id: UserId, member_id: MemberId) -> DatabaseResult<Vec<MemberBoardMessage>> {
-    let messages = query("SELECT ID, UserId, MemberId, AuthorId, Text, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND MemberId = ?")
+    let messages = query("SELECT ID, UserId, MemberId, AuthorId, Text, HasRead, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND MemberId = ?")
         .bind(user_id)
         .bind(member_id)
         .fetch_all(pool.as_ref())
@@ -55,11 +55,12 @@ pub async fn get_member_board_messages(pool: &DatabasePool, user_id: UserId, mem
 }
 
 pub async fn create_member_board_message<'a, E: DatabaseExecutor<'a>>(executor: E, message: &MemberBoardMessage) -> DatabaseResult<MemberBoardMessageId> {
-    let id = query("INSERT INTO MemberBoardMessage (UserId, MemberId, AuthorId, Text, SentAt) VALUES (?, ?, ?, ?, ?) RETURNING ID")
+    let id = query("INSERT INTO MemberBoardMessage (UserId, MemberId, AuthorId, Text, HasRead, SentAt) VALUES (?, ?, ?, ?, ?, ?) RETURNING ID")
         .bind(message.user_id)
         .bind(message.member_id)
         .bind(message.author_id)
         .bind(&message.text)
+        .bind(message.has_read)
         .bind(&message.sent_at)
         .fetch_one(executor)
         .await?;
@@ -96,8 +97,9 @@ pub async fn delete_member_board_messages<'a, E: DatabaseExecutor<'a>>(executor:
 }
 
 pub async fn edit_member_board_message<'a, E: DatabaseExecutor<'a>>(executor: E, message: &MemberBoardMessage) -> DatabaseResult<()> {
-    query("UPDATE MemberBoardMessage SET Text = ? WHERE ID = ? AND UserId = ? AND MemberId = ?")
+    query("UPDATE MemberBoardMessage SET Text = ?, HasRead = ? WHERE ID = ? AND UserId = ? AND MemberId = ?")
         .bind(&message.text)
+        .bind(message.has_read)
         .bind(message.id)
         .bind(message.user_id)
         .bind(message.member_id)
@@ -113,6 +115,7 @@ fn board_message(row: MySqlRow) -> MemberBoardMessage {
     let member_id = row.get("MemberId");
     let author_id = row.get("AuthorId");
     let text = row.get("Text");
+    let has_read = row.get("HasRead");
     let sent_at = row.get("SentAt");
     let updated_at = row.get("UpdatedAt");
 
@@ -122,6 +125,7 @@ fn board_message(row: MySqlRow) -> MemberBoardMessage {
         member_id,
         author_id,
         text,
+        has_read,
         sent_at,
         updated_at,
     }

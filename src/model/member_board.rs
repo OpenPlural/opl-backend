@@ -18,6 +18,8 @@ pub struct MemberBoardMessage {
     #[serde(rename = "authorId", default)]
     pub author_id: MemberId,
     pub text: String,
+    #[serde(rename = "hasRead")]
+    pub has_read: bool,
     #[serde(rename = "sentAt", default)]
     pub sent_at: DateTime<Utc>,
     #[serde(rename = "updatedAt", default)]
