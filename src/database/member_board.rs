@@ -8,7 +8,7 @@ use sqlx::{Row, query};
 use crate::model::member_board::{MemberBoardMessage, MemberBoardMessageId};
 
 pub async fn get_member_board_message_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<MemberBoardMessageId>> {
-    let ids = query("SELECT ID FROM MemberNote WHERE UserId = ?")
+    let ids = query("SELECT ID FROM MemberBoardMessage WHERE UserId = ?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
@@ -36,22 +36,22 @@ pub async fn get_member_board_messages_by_ids(pool: &DatabasePool, message_ids: 
     for id in message_ids {
         query = query.bind(id);
     }
-    let notes = query
+    let messages = query
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
 
-    Ok(notes.into_iter().map(board_message).collect())
+    Ok(messages.into_iter().map(board_message).collect())
 }
 
 pub async fn get_member_board_messages(pool: &DatabasePool, user_id: UserId, member_id: MemberId) -> DatabaseResult<Vec<MemberBoardMessage>> {
-    let notes = query("SELECT ID, UserId, MemberId, AuthorId, Text, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND MemberId = ?")
+    let messages = query("SELECT ID, UserId, MemberId, AuthorId, Text, SentAt, UpdatedAt FROM MemberBoardMessage WHERE UserId = ? AND MemberId = ?")
         .bind(user_id)
         .bind(member_id)
         .fetch_all(pool.as_ref())
         .await?;
 
-    Ok(notes.into_iter().map(board_message).collect())
+    Ok(messages.into_iter().map(board_message).collect())
 }
 
 pub async fn create_member_board_message<'a, E: DatabaseExecutor<'a>>(executor: E, message: &MemberBoardMessage) -> DatabaseResult<MemberBoardMessageId> {
