@@ -10,6 +10,7 @@ use crate::web::{not_found, ok, ok_none, validation_error, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Json, Path, Query};
 use actix_web::{delete, get, patch, put, HttpRequest};
+use crate::model::member_board::{MemberBoardMessage, MemberBoardMessageId};
 use crate::model::member_note::{MemberNote, MemberNoteId};
 
 #[get("/")]
@@ -203,6 +204,60 @@ pub async fn edit_member_note(req: HttpRequest, data: Data<AppState>, path: Path
     body.member_id = member_id;
 
     crate::database::member_note::edit_member_note(&*data.pool, &body).await.map_err(to_web_error)?;
+    ok_none()
+}
+
+#[get("/{memberId}/board")]
+pub async fn get_member_board_messages(req: HttpRequest, data: Data<AppState>, path: Path<MemberId>) -> WebResult {
+    let token = get_token(&req).unwrap();
+
+    let member_id = path.into_inner();
+    let albums = crate::database::member_board::get_member_board_messages(&data.pool, token.user_id, member_id).await.map_err(to_web_error)?;
+    ok(albums)
+}
+
+#[put("/{memberId}/board")]
+pub async fn create_member_board_message(req: HttpRequest, data: Data<AppState>, path: Path<MemberId>, body: Json<MemberBoardMessage>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let member_id = path.into_inner();
+
+    let mut body = body.into_inner();
+    body.validate().map_err(validation_error)?;
+    body.user_id = token.user_id;
+    body.member_id = member_id;
+
+    let id = crate::database::member_board::create_member_board_message(&*data.pool, &body).await.map_err(to_web_error)?;
+    ok(IdResponse {
+        id
+    })
+}
+
+#[delete("/{memberId}/board/{messageId}")]
+pub async fn delete_member_board_message(req: HttpRequest, data: Data<AppState>, path: Path<(MemberId, MemberBoardMessageId)>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let (member_id, message_id) = path.into_inner();
+    crate::database::member_board::delete_member_board_message(&data.pool, message_id, token.user_id, member_id).await.map_err(to_web_error)?;
+    ok_none()
+}
+
+#[patch("/{memberId}/board/{messageId}")]
+pub async fn edit_member_board_message(req: HttpRequest, data: Data<AppState>, path: Path<(MemberId, MemberBoardMessageId)>, body: Json<MemberBoardMessage>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let mut body = body.into_inner();
+    body.validate().map_err(validation_error)?;
+
+    let (member_id, message_id) = path.into_inner();
+    body.id = message_id;
+    body.user_id = token.user_id;
+    body.member_id = member_id;
+
+    crate::database::member_board::edit_member_board_message(&*data.pool, &body).await.map_err(to_web_error)?;
     ok_none()
 }
 
