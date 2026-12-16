@@ -242,5 +242,8 @@ where
         push_updates.extend(getter_fn(&only_remote_known).await?)
     }
 
+    push_updates.sort_by_key(|t| t.id());
+    push_updates.dedup_by_key(|t| t.id());
+
     Ok((create_ids, push_updates, push_delete))
 }
