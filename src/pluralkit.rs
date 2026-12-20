@@ -40,10 +40,10 @@ pub async fn pull(pool: &DatabasePool, token: &str, user_id: UserId, members: Ve
                 update = true;
             }
 
-            update_if_different(&mut member.pronouns, &pk_member.pronouns, &mut update);
-            update_if_different(&mut member.description, &pk_member.description, &mut update);
+            update_if_different(&mut member.pronouns, &pk_member.pronouns, false, &mut update);
+            update_if_different(&mut member.description, &pk_member.description, false, &mut update);
             if member.avatar.is_none() {
-                update_if_different(&mut member.avatar, &pk_member.avatar_url, &mut update);
+                update_if_different(&mut member.avatar, &pk_member.avatar_url, false, &mut update);
             }
 
             member.pronouns = member.pronouns.filter(|s| !s.is_empty());
@@ -109,13 +109,13 @@ pub async fn push(pool: &DatabasePool, token: &str, display_name: Option<String>
             if let Some(pk_member) = pk_members.iter().find(|pm| pm.id.eq(&pk_id)) {
                 let mut pk_member = pk_member.clone();
                 let mut update = false;
-                update_if_different(&mut pk_member.name, &Some(member.name.clone()), &mut update);
-                update_if_different(&mut pk_member.pronouns, &member.pronouns, &mut update);
-                update_if_different(&mut pk_member.description, &member.description, &mut update);
-                update_if_different(&mut pk_member.color, &Some(convert_color_to_hex_code(member.color)), &mut update);
-                update_if_different(&mut pk_member.avatar_url, &member.avatar.as_ref().filter(|u| !u.starts_with(":cdn:")).cloned(), &mut update);
+                update_if_different(&mut pk_member.name, &Some(member.name.clone()), false, &mut update);
+                update_if_different(&mut pk_member.pronouns, &member.pronouns, false, &mut update);
+                update_if_different(&mut pk_member.description, &member.description, false, &mut update);
+                update_if_different(&mut pk_member.color, &Some(convert_color_to_hex_code(member.color)), false, &mut update);
+                update_if_different(&mut pk_member.avatar_url, &member.avatar.as_ref().filter(|u| !u.starts_with(":cdn:")).cloned(), true, &mut update);
                 if let Some(display_name) = &display_name {
-                    update_if_different(&mut pk_member.display_name, &Some(format_display_name(display_name, &member)), &mut update);
+                    update_if_different(&mut pk_member.display_name, &Some(format_display_name(display_name, &member)), false, &mut update);
                 }
                 if update {
                     client.update_member(token, &pk_member).await.map_err(|e| WebError::PluralKitError(e))?;
@@ -140,15 +140,17 @@ pub async fn push(pool: &DatabasePool, token: &str, display_name: Option<String>
     Ok(())
 }
 
-fn update_if_different(old_value: &mut Option<String>, new_value: &Option<String>, update: &mut bool) {
-    if let Some(old_value) = old_value {
+fn update_if_different(old_value: &mut Option<String>, new_value: &Option<String>, same_clear: bool, update: &mut bool) {
+    if let Some(old_value_s) = old_value {
         if let Some(new_value) = new_value {
-            if old_value != new_value {
-                *old_value = new_value.clone();
+            if old_value_s != new_value {
+                *old_value_s = new_value.clone();
                 *update = true;
+            } else if same_clear {
+                *old_value = None;
             }
         } else {
-            *old_value = "".to_string();
+            *old_value_s = "".to_string();
             *update = true;
         }
     } else if new_value.is_some() {

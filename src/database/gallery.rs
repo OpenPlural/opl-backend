@@ -2,7 +2,7 @@ use anyhow::anyhow;
 use chrono::{DateTime, Utc};
 use sqlx::{query, Row};
 use sqlx::mysql::MySqlRow;
-use crate::database::{DatabaseExecutor, DatabasePool, DatabaseResult};
+use crate::database::{assert_sql_safe, DatabaseExecutor, DatabasePool, DatabaseResult, try_map_list};
 use crate::model::gallery::{PhotoAlbum, PhotoAlbumId, ViewedPhotoAlbum};
 use crate::model::member::MemberId;
 use crate::model::user::UserId;
@@ -22,17 +22,16 @@ pub async fn get_photo_albums(pool: &DatabasePool, user_id: UserId) -> DatabaseR
         .fetch_all(pool.as_ref())
         .await?;
 
-    let len = albums.len();
-    let albums = albums.into_iter().try_fold(Vec::with_capacity(len), |mut acc, row| {
-        match album(row) {
-            Ok(poll) => {
-                acc.push(poll);
-                Ok(acc)
-            }
-            Err(err) => Err(err)
-        }
-    });
-    albums.map_err(|err| anyhow!(err))
+    try_map_list(albums, |row| album(row))
+}
+
+pub async fn get_photo_album_member_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<MemberId>> {
+    let ids = query("SELECT MemberId FROM PhotoAlbum WHERE UserId = ?")
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(ids.into_iter().map(|row| row.get(0)).collect())
 }
 
 pub async fn get_updated_photo_albums(pool: &DatabasePool, user_id: UserId, newer_than: &DateTime<Utc>) -> DatabaseResult<Vec<PhotoAlbum>> {
@@ -42,17 +41,7 @@ pub async fn get_updated_photo_albums(pool: &DatabasePool, user_id: UserId, newe
         .fetch_all(pool.as_ref())
         .await?;
 
-    let len = updated.len();
-    let updated = updated.into_iter().try_fold(Vec::with_capacity(len), |mut acc, row| {
-        match album(row) {
-            Ok(album) => {
-                acc.push(album);
-                Ok(acc)
-            }
-            Err(err) => Err(err)
-        }
-    });
-    updated.map_err(|err| anyhow!(err))
+    try_map_list(updated, |row| album(row))
 }
 
 pub async fn get_viewed_photo_albums_for_member(pool: &DatabasePool, user_id: UserId, member_id: MemberId, friend_viewer: Option<UserId>) -> DatabaseResult<Vec<ViewedPhotoAlbum>> {
@@ -134,6 +123,24 @@ SELECT EXISTS(
     Ok(res.get(0))
 }
 
+pub async fn get_photo_albums_by_ids(pool: &DatabasePool, album_ids: &Vec<PhotoAlbumId>, user_id: UserId) -> DatabaseResult<Vec<PhotoAlbum>> {
+    if album_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let placeholders = album_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT ID, Sort, Name, Description, PhotoUrls FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in album_ids {
+        query = query.bind(id);
+    }
+    let albums = query
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    try_map_list(albums, |row| album(row))
+}
+
 pub async fn create_photo_album<'a, E: DatabaseExecutor<'a>>(executor: E, album: &PhotoAlbum) -> DatabaseResult<PhotoAlbumId> {
     let photo_urls = serialize_photo_urls(&album.photo_urls).map_err(|err| anyhow!(err))?;
 
@@ -171,7 +178,24 @@ pub async fn delete_photo_album_by_id(pool: &DatabasePool, album_id: PhotoAlbumI
     Ok(())
 }
 
-pub async fn edit_photo_album(pool: &DatabasePool, album: &PhotoAlbum) -> DatabaseResult<()> {
+pub async fn delete_photo_albums<'a, E: DatabaseExecutor<'a>>(executor: E, album_ids: Vec<PhotoAlbumId>, user_id: UserId) -> DatabaseResult<()> {
+    if album_ids.is_empty() {
+        return Ok(());
+    }
+    let placeholders = album_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("DELETE FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in album_ids {
+        query = query.bind(id);
+    }
+    query
+        .bind(user_id)
+        .execute(executor)
+        .await?;
+    Ok(())
+}
+
+pub async fn edit_photo_album<'a, E: DatabaseExecutor<'a>>(executor: E, album: &PhotoAlbum) -> DatabaseResult<()> {
     let photo_urls = serialize_photo_urls(&album.photo_urls).map_err(|err| anyhow!(err))?;
 
     query("UPDATE PhotoAlbum SET Sort = ?, Name = ?, Description = ?, PhotoUrls = ? WHERE ID = ? AND UserId = ? AND MemberId = ?")
@@ -182,7 +206,7 @@ pub async fn edit_photo_album(pool: &DatabasePool, album: &PhotoAlbum) -> Databa
         .bind(album.id)
         .bind(album.user_id)
         .bind(album.member_id)
-        .execute(pool.as_ref())
+        .execute(executor)
         .await?;
 
     Ok(())

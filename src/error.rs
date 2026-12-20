@@ -24,6 +24,8 @@ pub enum WebError {
     WaitCooldown(&'static str),
     #[error("You can't request more than {0} at a time")]
     DateRangeTooBig(&'static str),
+    #[error("You can't request more than {0} at a time")]
+    LimitTooBig(usize),
 
     #[error("Account registration is disabled")]
     RegistrationDisabled,
@@ -82,6 +84,7 @@ impl ResponseError for WebError {
             WebError::WebPushEndpointNotTrusted => StatusCode::FORBIDDEN,
             WebError::WaitCooldown(_) => StatusCode::TOO_MANY_REQUESTS,
             WebError::DateRangeTooBig(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            WebError::LimitTooBig(_) => StatusCode::PAYLOAD_TOO_LARGE,
 
             WebError::RegistrationDisabled => StatusCode::FORBIDDEN,
             WebError::UsernameAlreadyExists => StatusCode::CONFLICT,
