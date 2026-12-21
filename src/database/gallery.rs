@@ -128,7 +128,7 @@ pub async fn get_photo_albums_by_ids(pool: &DatabasePool, album_ids: &Vec<PhotoA
         return Ok(vec![]);
     }
     let placeholders = album_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
-    let sql = format!("SELECT ID, Sort, Name, Description, PhotoUrls FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
+    let sql = format!("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, UpdatedAt FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
     let mut query = query(assert_sql_safe(sql));
     for id in album_ids {
         query = query.bind(id);
