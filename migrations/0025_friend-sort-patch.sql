@@ -1,0 +1,5 @@
+ALTER TABLE Friend
+    ADD COLUMN Sort
+        SMALLINT UNSIGNED NOT NULL
+        DEFAULT 0
+        AFTER FriendId;
