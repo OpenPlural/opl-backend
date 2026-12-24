@@ -26,7 +26,7 @@ pub async fn get_photo_albums(pool: &DatabasePool, user_id: UserId) -> DatabaseR
 }
 
 pub async fn get_photo_album_member_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<MemberId>> {
-    let ids = query("SELECT MemberId FROM PhotoAlbum WHERE UserId = ?")
+    let ids = query("SELECT DISTINCT MemberId FROM PhotoAlbum WHERE UserId = ?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;

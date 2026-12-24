@@ -55,7 +55,7 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
                 .map(Into::into)
                 .collect();
             let galleries = galleries.into_iter()
-                .filter(|id| members.iter().find(|m| m.id == *id).is_none())
+                .filter(|id| members.iter().find(|m| m.id == *id).is_some())
                 .collect();
 
             (Some(folders), Some(members), Some(galleries), front)
