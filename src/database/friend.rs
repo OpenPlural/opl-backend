@@ -5,13 +5,13 @@ use crate::database::{DatabasePool, DatabaseResult};
 use crate::model::friend::{FriendRequest, FriendSettings, PERMISSION_LEVEL_NOTIFICATIONS};
 use crate::model::user::UserId;
 
-pub async fn get_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<UserId>> {
-    let friends = query("SELECT FriendId FROM Friend WHERE UserId = ?")
+pub async fn get_sorted_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserId, u16)>> {
+    let friends = query("SELECT FriendId, Sort FROM Friend WHERE UserId = ?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
 
-    Ok(friends.into_iter().map(|row| row.get(0)).collect())
+    Ok(friends.into_iter().map(|row| (row.get("FriendId"), row.get("Sort"))).collect())
 }
 
 pub async fn get_notified_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserId, bool)>> {
@@ -121,7 +121,7 @@ pub async fn remove_friend(pool: &DatabasePool, user1: UserId, user2: UserId) ->
 }
 
 pub async fn get_friend_settings(pool: &DatabasePool, user_id: UserId, friend_id: UserId) -> DatabaseResult<Option<FriendSettings>> {
-    let settings = query("SELECT PermissionLevel, NotifyMe, NotifyWithTag FROM Friend WHERE UserId = ? AND FriendId = ?")
+    let settings = query("SELECT Sort, PermissionLevel, NotifyMe, NotifyWithTag FROM Friend WHERE UserId = ? AND FriendId = ?")
         .bind(user_id)
         .bind(friend_id)
         .fetch_optional(pool.as_ref())
@@ -129,11 +129,13 @@ pub async fn get_friend_settings(pool: &DatabasePool, user_id: UserId, friend_id
 
     
     Ok(settings.map(|row| {
+        let sort: u16 = row.get("Sort");
         let permission_level: i8 = row.get("PermissionLevel");
         let notify_me: bool = row.get("NotifyMe");
         let notify_with_tag: bool = row.get("NotifyWithTag");
 
         FriendSettings {
+            sort,
             permission_level,
             notify_me,
             notify_with_tag,
@@ -142,7 +144,8 @@ pub async fn get_friend_settings(pool: &DatabasePool, user_id: UserId, friend_id
 }
 
 pub async fn update_friend_settings(pool: &DatabasePool, user_id: UserId, friend_id: UserId, settings: FriendSettings) -> DatabaseResult<()> {
-    query("UPDATE Friend SET PermissionLevel = ?, NotifyMe = ?, NotifyWithTag = ? WHERE UserId = ? AND FriendId = ?")
+    query("UPDATE Friend SET Sort = ?, PermissionLevel = ?, NotifyMe = ?, NotifyWithTag = ? WHERE UserId = ? AND FriendId = ?")
+        .bind(settings.sort)
         .bind(settings.permission_level)
         .bind(settings.notify_me)
         .bind(settings.notify_with_tag)

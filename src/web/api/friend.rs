@@ -1,4 +1,4 @@
-use crate::database::friend::get_friend_ids;
+use crate::database::friend::get_sorted_friend_ids;
 use crate::database::to_web_error;
 use crate::error::WebError;
 use crate::middleware::get_token;
@@ -16,8 +16,15 @@ use crate::database::user::get_users_by_ids;
 pub async fn get_friends(req: HttpRequest, data: Data<AppState>) -> WebResult {
     let token = get_token(&req).unwrap();
 
-    let friends = get_friend_ids(&data.pool, token.user_id).await.map_err(to_web_error)?;
+    let sorted_friends = get_sorted_friend_ids(&data.pool, token.user_id).await.map_err(to_web_error)?;
+    let friends: Vec<UserId> = sorted_friends.iter().map(|(id, _)| *id).collect();
     let friends = get_users_by_ids(&data.pool, &friends).await.map_err(to_web_error)?;
+    let friends = friends.into_iter().map(|user| {
+        let sort = sorted_friends.iter()
+            .find(|(id, _)| *id == user.id)
+            .map_or_default(|(_, sort)| *sort);
+        (user, sort)
+    }).collect();
     let friends = fill_front_text(&data.pool, token.user_id, friends).await.map_err(to_web_error)?;
     ok(friends)
 }

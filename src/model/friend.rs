@@ -8,7 +8,9 @@ pub const PERMISSION_LEVEL_NOTIFICATIONS: i8 = 3;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct FriendSettings {
-    #[serde(rename = "permissionLevel")]
+    #[serde(deserialize_with = "crate::numberstring::deserialize", rename = "sort")]
+    pub sort: u16,
+    #[serde(deserialize_with = "crate::numberstring::deserialize", rename = "permissionLevel")]
     pub permission_level: i8,
     #[serde(rename = "notifyMe")]
     pub notify_me: bool,
@@ -33,6 +35,7 @@ pub struct FriendRequest {
 #[derive(Debug, Serialize)]
 pub struct Friend {
     pub user: UserInfo,
+    pub sort: u16,
     #[serde(rename = "frontText")]
     pub front_text: Option<String>,
 }
