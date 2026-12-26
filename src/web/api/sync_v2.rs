@@ -51,6 +51,7 @@ async fn do_sync_front(pool: &DatabasePool, tx: Option<DatabaseTransaction<'_>>,
     } else {
         pool.begin().await?
     };
+    let mut changed = false;
     let mut created_front_ids = Vec::with_capacity(local_front.len());
     let mut server_fronts = crate::database::front::get_current_front_entries(&pool, user_id, None).await?;
     for mut local_front in local_front {
@@ -60,14 +61,20 @@ async fn do_sync_front(pool: &DatabasePool, tx: Option<DatabaseTransaction<'_>>,
             local_front.id = id;
             created_front_ids.push(id);
             server_fronts.push(local_front);
+            changed = true;
         } else if let Some(server_front) = server_fronts.iter_mut().find(|f| f.id == local_front.id) {
             if local_front.updated_at >= server_front.updated_at {
                 crate::database::front::edit_front_entry(transaction.as_mut(), &local_front).await?;
                 *server_front = local_front;
+                changed = true;
             }
         }
     }
     transaction.commit().await?;
+
+    if changed {
+        crate::frontwatch::notify_front_change(user_id).await;
+    }
 
     Ok((created_front_ids, server_fronts))
 }
