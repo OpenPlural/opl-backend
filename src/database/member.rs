@@ -337,6 +337,23 @@ pub async fn get_member_owner(pool: &DatabasePool, member_id: MemberId) -> Datab
     Ok(owner.map(|row| row.get("UserId")))
 }
 
+pub async fn verify_member_owners(pool: &DatabasePool, member_ids: &Vec<MemberId>, user_id: UserId) -> DatabaseResult<bool> {
+    if member_ids.is_empty() {
+        return Ok(true);
+    }
+    let placeholders = member_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+    let sql = format!("SELECT 1 FROM Member WHERE ID IN ({placeholders}) AND UserId != ?");
+    let mut query = query(assert_sql_safe(sql));
+    for id in member_ids {
+        query = query.bind(id);
+    }
+    let mismatched = query
+        .bind(user_id)
+        .fetch_optional(pool.as_ref())
+        .await?;
+    Ok(mismatched.is_none())
+}
+
 fn member(row: MySqlRow, id: MemberId, folders: Vec<FolderId>) -> Member {
     let user_id = row.get("UserId");
     let pk_id = row.get("PkId");

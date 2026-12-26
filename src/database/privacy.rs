@@ -247,6 +247,46 @@ pub async fn remove_privacy_bucket_member(pool: &DatabasePool, bucket_id: Privac
     Ok(())
 }
 
+pub async fn edit_privacy_bucket_members(pool: &DatabasePool, bucket_id: PrivacyBucketId, user_id: UserId, member_ids: &Vec<MemberId>) -> DatabaseResult<()> {
+    let mut tx = pool.begin().await?;
+
+    if member_ids.is_empty() {
+        query("DELETE FROM PrivacyBucketMember WHERE UserId = ? AND BucketId = ?")
+            .bind(user_id)
+            .bind(bucket_id)
+            .execute(tx.as_mut())
+            .await?;
+    } else {
+        {
+            let placeholders = member_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+            let sql = format!("DELETE FROM PrivacyBucketMember WHERE MemberId NOT IN ({placeholders}) AND UserId = ? AND BucketId = ?");
+            let mut query = query(assert_sql_safe(sql));
+            for id in member_ids {
+                query = query.bind(id);
+            }
+            query
+                .bind(user_id)
+                .bind(bucket_id)
+                .execute(tx.as_mut())
+                .await?;
+        }
+
+        let placeholders = member_ids.iter().map(|_| "(?, ?, ?)").collect::<Vec<&str>>().join(", ");
+        let sql = format!("INSERT IGNORE INTO PrivacyBucketMember (UserId, BucketId, MemberId) VALUES {placeholders}");
+        let mut query = query(assert_sql_safe(sql));
+        for id in member_ids {
+            query = query
+                .bind(user_id)
+                .bind(bucket_id)
+                .bind(id);
+        }
+        query.execute(tx.as_mut()).await?;
+    }
+
+    tx.commit().await?;
+    Ok(())
+}
+
 pub async fn get_member_privacy_buckets(pool: &DatabasePool, member_id: MemberId, user_id: UserId) -> DatabaseResult<Vec<SimplePrivacyBucket>> {
     let res = query("SELECT ID, Sort, Name, Emoji, Color FROM PrivacyBucketMember m JOIN PrivacyBucket p ON p.ID = m.BucketId WHERE m.MemberId = ? AND m.UserId = ?")
         .bind(member_id)
