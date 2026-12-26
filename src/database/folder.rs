@@ -15,7 +15,7 @@ pub async fn get_folder_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseRes
 }
 
 pub async fn get_updated_folders(pool: &DatabasePool, user_id: UserId, since: &DateTime<Utc>) -> DatabaseResult<Vec<Folder>> {
-    let updated = query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ? AND UpdatedAt >= ?")
+    let updated = query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(since)
         .fetch_all(pool.as_ref())

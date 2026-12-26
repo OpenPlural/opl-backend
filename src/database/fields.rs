@@ -16,7 +16,7 @@ pub async fn get_field_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResu
 }
 
 pub async fn get_updated_fields(pool: &DatabasePool, user_id: UserId, since: &DateTime<Utc>) -> DatabaseResult<Vec<CustomField>> {
-    let updated = query("SELECT ID, UserId, Sort, Name, DataType, Config, UpdatedAt FROM CustomField WHERE UserId = ? AND UpdatedAt >= ?")
+    let updated = query("SELECT ID, UserId, Sort, Name, DataType, Config, UpdatedAt FROM CustomField WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(since)
         .fetch_all(pool.as_ref())
@@ -135,7 +135,7 @@ pub async fn get_field_values(pool: &DatabasePool, user_id: UserId) -> DatabaseR
 }
 
 pub async fn get_updated_field_values(pool: &DatabasePool, user_id: UserId, since: &DateTime<Utc>) -> DatabaseResult<Vec<CustomFieldDataValue>> {
-    let updated = query("SELECT ID, UserId, FieldId, MemberId, DataValue, UpdatedAt FROM CustomFieldData WHERE UserId = ? AND UpdatedAt >= ?")
+    let updated = query("SELECT ID, UserId, FieldId, MemberId, DataValue, UpdatedAt FROM CustomFieldData WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(since)
         .fetch_all(pool.as_ref())
