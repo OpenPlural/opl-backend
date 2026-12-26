@@ -222,3 +222,21 @@ pub async fn remove_privacy_bucket_friend(req: HttpRequest, data: Data<AppState>
     crate::database::privacy::remove_privacy_bucket_friend(&data.pool, bucket_id, token.user_id, friend_id).await.map_err(to_web_error)?;
     ok_none()
 }
+
+
+#[patch("/{bucketId}/member")]
+pub async fn edit_privacy_bucket_members(req: HttpRequest, data: Data<AppState>, path: Path<PrivacyBucketId>, members: Json<Vec<MemberId>>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let bucket_id = path.into_inner();
+    let member_ids = members.into_inner();
+    if let Some(bucket) = crate::database::privacy::get_simple_privacy_bucket(&data.pool, bucket_id, token.user_id).await.map_err(to_web_error)? {
+        if !crate::database::member::verify_member_owners(&data.pool, &member_ids, token.user_id).await.map_err(to_web_error)? {
+            return Err(WebError::ResourceNotOwned);
+        }
+        crate::database::privacy::edit_privacy_bucket_members(&data.pool, bucket_id, token.user_id, &member_ids).await.map_err(to_web_error)?;
+        return ok(bucket);
+    }
+    not_found()
+}

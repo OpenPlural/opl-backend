@@ -53,7 +53,7 @@ use crate::web::api::import::import;
 use crate::web::api::notification::{subscribe_web_push, subscribe_fcm};
 use crate::web::api::pluralkit::{get_pk_config, sync_pk, update_pk_config};
 use crate::web::api::poll::{create_poll, create_poll_answer, delete_poll, delete_poll_answer, edit_poll, edit_poll_answer, get_poll, get_poll_answers, get_polls};
-use crate::web::api::privacy::{add_privacy_bucket_custom_field, add_privacy_bucket_folder, add_privacy_bucket_friend, add_privacy_bucket_member, add_privacy_bucket_photo_album, create_privacy_bucket, delete_privacy_bucket, edit_privacy_bucket, get_privacy_bucket, get_privacy_buckets, remove_privacy_bucket_custom_field, remove_privacy_bucket_folder, remove_privacy_bucket_friend, remove_privacy_bucket_member, remove_privacy_bucket_photo_album, reorder_privacy_buckets};
+use crate::web::api::privacy::{add_privacy_bucket_custom_field, add_privacy_bucket_folder, add_privacy_bucket_friend, add_privacy_bucket_member, add_privacy_bucket_photo_album, create_privacy_bucket, delete_privacy_bucket, edit_privacy_bucket, edit_privacy_bucket_members, get_privacy_bucket, get_privacy_buckets, remove_privacy_bucket_custom_field, remove_privacy_bucket_folder, remove_privacy_bucket_friend, remove_privacy_bucket_member, remove_privacy_bucket_photo_album, reorder_privacy_buckets};
 use crate::web::api::sync_v2::{sync_front, sync_v2};
 
 #[derive(Clone)]
@@ -286,6 +286,7 @@ async fn main() -> std::io::Result<()> {
                                     .service(remove_privacy_bucket_custom_field)
                                     .service(remove_privacy_bucket_photo_album)
                                     .service(remove_privacy_bucket_friend)
+                                    .service(edit_privacy_bucket_members)
                             )
                             .service(
                                 scope("/session")
