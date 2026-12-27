@@ -1,0 +1,10 @@
+CREATE TABLE Badge
+(
+    UserId      INTEGER   NOT NULL,
+    BadgeId     INTEGER   NOT NULL,
+    AssignedAt  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
+    Information TEXT,
+    Shown       BOOLEAN   NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (UserId, BadgeId),
+    FOREIGN KEY (UserId) REFERENCES User (ID) ON DELETE CASCADE
+);

@@ -25,6 +25,7 @@ pub mod cdn;
 pub mod pluralkit;
 pub mod sync_v2;
 pub mod chat;
+pub mod badge;
 
 #[derive(Debug, Deserialize)]
 pub struct PageQuery {

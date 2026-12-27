@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use crate::model::badge::UserBadge;
 use crate::model::chat::{ChatChannel, ChatChannelId, ChatMessage, ChatMessageId};
 use crate::model::fields::{CustomField, CustomFieldDataId, CustomFieldDataValue, CustomFieldId};
 use crate::model::folder::{Folder, FolderId};
@@ -27,6 +28,8 @@ pub struct SyncRequest {
 pub struct SyncResponse {
     pub time: DateTime<Utc>,
     pub user: UserInfo,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub badges: Vec<UserBadge>,
     #[serde(rename = "friendCode")]
     pub friend_code: String,
     #[serde(skip_serializing_if = "is_empty")]

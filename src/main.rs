@@ -22,7 +22,7 @@ use crate::web::api::front::{add_front_entry, delete_front_entry, edit_front_ent
 use crate::web::api::member::{create_member, create_member_board_message, create_member_note, create_photo_album, delete_member, delete_member_board_message, delete_member_note, delete_photo_album, delete_photo_album_by_id, edit_member, edit_member_board_message, edit_member_folders, edit_member_note, edit_photo_album, get_member, get_member_board_messages, get_member_field_values, get_member_fields, get_member_front_entry, get_member_front_history, get_member_gallery, get_member_notes, get_member_privacy, get_members, get_photo_album_privacy};
 use crate::web::api::session::{get_sessions, initialize_virtual_session, invalidate_current_session, invalidate_session};
 use crate::web::api::sync::sync;
-use crate::web::api::user::{change_friend_code, edit_user, get_self_user, get_user, get_username};
+use crate::web::api::user::{change_badge_visibility, change_friend_code, change_visible_badges, edit_user, get_self_user, get_user, get_username};
 use crate::web::auth::{change_password, delete_account, login, register, reset_password};
 use crate::web::version::{app_update, version};
 use actix_web::dev::Service;
@@ -42,7 +42,7 @@ use crate::frontwatch::watch_front_changes;
 use crate::web::admin::password::{force_change_password, make_password_reset_token, revoke_password_reset_token};
 use crate::web::admin::regenerate_admin_token;
 use crate::web::admin::stats::get_statistics;
-use crate::web::admin::user::{disable_user, enable_user, export_user, get_all_users, get_user_by_id};
+use crate::web::admin::user::{add_user_badge, disable_user, enable_user, export_user, get_all_users, get_user_by_id, remove_user_badge};
 use crate::web::api::analytics::get_analytics;
 use crate::web::api::apikey::{create_api_key, delete_api_key, get_api_keys};
 use crate::web::api::cdn::{get_avatar, upload_avatar};
@@ -306,6 +306,8 @@ async fn main() -> std::io::Result<()> {
                                     .service(get_username)
                                     .service(edit_user)
                                     .service(change_friend_code)
+                                    .service(change_badge_visibility)
+                                    .service(change_visible_badges)
                             )
                     )
                     .service(
@@ -342,6 +344,8 @@ async fn main() -> std::io::Result<()> {
                         scope("/user")
                             .service(get_all_users)
                             .service(get_user_by_id)
+                            .service(add_user_badge)
+                            .service(remove_user_badge)
                             .service(disable_user)
                             .service(enable_user)
                             .service(export_user)

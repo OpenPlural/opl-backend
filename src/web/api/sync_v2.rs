@@ -4,6 +4,7 @@ use crate::AppState;
 use crate::database::session::extend_session;
 use crate::database::{to_web_error, DatabasePool, DatabaseResult, DatabaseConnection, DatabaseTransaction};
 use crate::middleware::{get_token, RequestToken};
+use crate::model::badge::UserBadge;
 use crate::model::front::{FrontEntry, FrontEntryId};
 use crate::model::sync_v2::{FrontSyncRequest, FrontSyncResponse, SyncIds, SyncRequest, SyncResponse, SyncUpdates, Syncable};
 use crate::model::user::{UserId, UserInfo};
@@ -132,9 +133,16 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
 
     let (created_front, server_front) = do_sync_front(pool, Some(transaction), user.id, body.front).await?;
 
+    let badges = crate::database::user::get_badges(pool, user.id).await?;
+    let badges = badges.into_iter().map(|(id, shown, _)| UserBadge {
+        id,
+        shown,
+    }).collect();
+
     Ok(SyncResponse {
         time,
         user,
+        badges,
         friend_code,
         delete: SyncIds {
             folders: deleted_folders,

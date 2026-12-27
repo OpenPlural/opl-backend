@@ -1,11 +1,12 @@
 use crate::database::to_web_error;
-use crate::model::admin::AdminUserInfo;
+use crate::model::admin::{AdminUserBadge, AdminUserInfo};
 use crate::model::user::UserId;
 use crate::web::admin::verify_admin_token;
 use crate::web::{not_found, ok, ok_none, WebResult};
 use crate::AppState;
-use actix_web::web::{Data, Path};
-use actix_web::{get, post, HttpRequest};
+use actix_web::web::{Data, Json, Path};
+use actix_web::{get, post, HttpRequest, put, delete};
+use crate::model::badge::BadgeId;
 use crate::web::api::export::do_export;
 
 #[get("/")]
@@ -30,12 +31,20 @@ pub async fn get_user_by_id(req: HttpRequest, data: Data<AppState>, id: Path<Use
         let members = crate::database::member::get_members(&data.pool, user_id, None).await.map_err(to_web_error)?;
         let front = crate::database::front::get_current_front_entries(&data.pool, user_id, None).await.map_err(to_web_error)?;
 
+        let badges = crate::database::user::get_badges(&data.pool, user_id).await.map_err(to_web_error)?;
+        let badges = badges.into_iter().map(|(id, shown, information)| AdminUserBadge {
+            id,
+            shown,
+            information,
+        }).collect();
+
         ok(AdminUserInfo {
             created_at: created_at.unwrap(),
             disabled: disabled.unwrap(),
             can_reset_password: can_reset_password.unwrap(),
             friend_code,
             user,
+            badges,
             folders,
             members,
             front,
@@ -43,6 +52,24 @@ pub async fn get_user_by_id(req: HttpRequest, data: Data<AppState>, id: Path<Use
     } else {
         not_found()
     }
+}
+
+#[put("/{id}/badge")]
+pub async fn add_user_badge(req: HttpRequest, data: Data<AppState>, id: Path<UserId>, badge: Json<AdminUserBadge>) -> WebResult {
+    verify_admin_token(&req)?;
+
+    let user_id = id.into_inner();
+    crate::database::user::assign_badge_to_user(&data.pool, user_id, badge.id, &badge.information).await.map_err(to_web_error)?;
+    ok_none()
+}
+
+#[delete("/{userId}/badge/{badgeId}")]
+pub async fn remove_user_badge(req: HttpRequest, data: Data<AppState>, id: Path<(UserId, BadgeId)>) -> WebResult {
+    verify_admin_token(&req)?;
+
+    let (user_id, badge_id) = id.into_inner();
+    crate::database::user::remove_badge_from_user(&data.pool, user_id, badge_id).await.map_err(to_web_error)?;
+    ok_none()
 }
 
 #[post("/{id}/disable")]

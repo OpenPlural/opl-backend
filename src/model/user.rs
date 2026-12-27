@@ -3,6 +3,7 @@ use crate::model::front::ViewedFrontEntry;
 use crate::model::member::{MemberId, ViewedMember};
 use serde::{Deserialize, Serialize};
 use crate::model::{validate_color_range, validate_string_length};
+use crate::model::badge::BadgeId;
 
 pub type UserId = i32;
 
@@ -45,6 +46,8 @@ impl UserInfo {
 #[derive(Debug, Serialize)]
 pub struct ExtendedUserInfo {
     pub user: UserInfo,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub badges: Vec<BadgeId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folders: Option<Vec<ViewedFolder>>,
     #[serde(skip_serializing_if = "Option::is_none")]
