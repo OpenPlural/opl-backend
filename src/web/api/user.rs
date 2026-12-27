@@ -8,6 +8,7 @@ use crate::AppState;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{get, patch, post, HttpRequest};
 use serde_json::json;
+use crate::model::badge::{BadgeId, UserBadge};
 use crate::model::member::ViewedMember;
 
 #[get("/self")]
@@ -62,8 +63,18 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
         } else {
             (None, None, None, None)
         };
+        let badges = crate::database::user::get_badges(&data.pool, user_id).await.map_err(to_web_error)?;
+        let badges = badges.into_iter().filter_map(|(id, shown, _)| {
+            if shown {
+                Some(id)
+            } else {
+                None
+            }
+        }).collect();
+
         ok(ExtendedUserInfo {
             user,
+            badges,
             folders,
             members,
             front,
@@ -114,4 +125,23 @@ pub async fn change_friend_code(req: HttpRequest, data: Data<AppState>) -> WebRe
     } else {
         not_found()
     }
+}
+
+#[post("/change-badge-visibility")]
+pub async fn change_badge_visibility(req: HttpRequest, data: Data<AppState>, body: Json<UserBadge>) -> WebResult {
+    let token: RequestToken = get_token(&req).unwrap();
+    token.require_write()?;
+
+    crate::database::user::set_badge_shown(&data.pool, token.user_id, body.id, body.shown).await.map_err(to_web_error)?;
+    ok_none()
+}
+
+#[post("/change-visible-badges")]
+pub async fn change_visible_badges(req: HttpRequest, data: Data<AppState>, body: Json<Vec<BadgeId>>) -> WebResult {
+    let token: RequestToken = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let badge_ids = body.into_inner();
+    crate::database::user::set_badges_shown(&data.pool, token.user_id, badge_ids).await.map_err(to_web_error)?;
+    ok_none()
 }

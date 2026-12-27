@@ -8,6 +8,7 @@ use sqlx::mysql::{MySqlArguments, MySqlRow};
 use sqlx::{query, Arguments, Executor, Row, Statement};
 use uuid::Uuid;
 use crate::error::WebError;
+use crate::model::badge::BadgeId;
 
 pub async fn register(pool: &DatabasePool, user_name: &str, password: &str, system: bool) -> DatabaseResult<bool> {
     let user = query("SELECT 1 FROM User WHERE Name=?")
@@ -298,6 +299,74 @@ pub async fn get_friend_code(pool: &DatabasePool, user_id: UserId) -> DatabaseRe
         let friend_code: Uuid = row.get("FriendCode");
         friend_code.simple().to_string()
     }))
+}
+
+pub async fn get_badges(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(BadgeId, bool, Option<String>)>> {
+    let badges = query("SELECT BadgeId, Shown, Information FROM Badge WHERE UserId=?")
+        .bind(user_id)
+        .fetch_all(pool.as_ref())
+        .await?;
+
+    Ok(badges.into_iter().map(|row| {
+        let badge_id = row.get("BadgeId");
+        let shown = row.get("Shown");
+        let info = row.get("Information");
+        (badge_id, shown, info)
+    }).collect())
+}
+
+pub async fn set_badge_shown(pool: &DatabasePool, user_id: UserId, badge_id: BadgeId, shown: bool) -> DatabaseResult<()> {
+    query("UPDATE Badge SET Shown = ? WHERE UserId=? AND BadgeId=?")
+        .bind(shown)
+        .bind(user_id)
+        .bind(badge_id)
+        .execute(pool.as_ref())
+        .await?;
+
+    Ok(())
+}
+
+pub async fn set_badges_shown(pool: &DatabasePool, user_id: UserId, badge_ids: Vec<BadgeId>) -> DatabaseResult<()> {
+    if badge_ids.is_empty() {
+        query("UPDATE Badge SET Shown = FALSE WHERE UserId=?")
+            .bind(user_id)
+            .execute(pool.as_ref())
+            .await?;
+    } else {
+        let placeholders = badge_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
+        let sql = format!("UPDATE Badge SET Shown = BadgeId IN ({placeholders}) WHERE UserId=?");
+        let mut query = query(assert_sql_safe(sql));
+        for id in badge_ids {
+            query = query.bind(id);
+        }
+        query
+            .bind(user_id)
+            .execute(pool.as_ref())
+            .await?;
+    }
+
+    Ok(())
+}
+
+pub async fn assign_badge_to_user(pool: &DatabasePool, user_id: UserId, badge_id: BadgeId, info: &Option<String>) -> DatabaseResult<()> {
+    query("INSERT INTO Badge (UserId, BadgeId, Information) VALUES (?, ?, ?)")
+        .bind(user_id)
+        .bind(badge_id)
+        .bind(info)
+        .execute(pool.as_ref())
+        .await?;
+
+    Ok(())
+}
+
+pub async fn remove_badge_from_user(pool: &DatabasePool, user_id: UserId, badge_id: BadgeId) -> DatabaseResult<()> {
+    query("DELETE FROM Badge WHERE UserId=? AND BadgeId=?")
+        .bind(user_id)
+        .bind(badge_id)
+        .execute(pool.as_ref())
+        .await?;
+
+    Ok(())
 }
 
 pub async fn clear_expired_password_reset_tokens(pool: &DatabasePool) -> DatabaseResult<()> {

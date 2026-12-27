@@ -4,6 +4,7 @@ use crate::model::front::FrontEntry;
 use crate::model::member::Member;
 use crate::model::user::{UserId, UserInfo};
 use serde::{Deserialize, Serialize};
+use crate::model::badge::BadgeId;
 
 #[derive(Deserialize)]
 pub struct AdminMakePasswordResetTokenRequest {
@@ -66,7 +67,16 @@ pub struct AdminUserInfo {
     #[serde(rename = "canResetPassword")]
     pub can_reset_password: bool,
     pub user: UserInfo,
+    pub badges: Vec<AdminUserBadge>,
     pub folders: Vec<Folder>,
     pub members: Vec<Member>,
     pub front: Vec<FrontEntry>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AdminUserBadge {
+    pub id: BadgeId,
+    #[serde(skip_deserializing)]
+    pub shown: bool,
+    pub information: Option<String>,
 }
