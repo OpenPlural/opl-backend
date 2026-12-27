@@ -17,7 +17,7 @@ pub async fn get_photo_album_ids(pool: &DatabasePool, user_id: UserId) -> Databa
 }
 
 pub async fn get_photo_albums(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<PhotoAlbum>> {
-    let albums = query("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, UpdatedAt FROM PhotoAlbum WHERE UserId = ?")
+    let albums = query("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, PrivacyPreview, UpdatedAt FROM PhotoAlbum WHERE UserId = ?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
@@ -35,7 +35,7 @@ pub async fn get_photo_album_member_ids(pool: &DatabasePool, user_id: UserId) ->
 }
 
 pub async fn get_updated_photo_albums(pool: &DatabasePool, user_id: UserId, newer_than: &DateTime<Utc>) -> DatabaseResult<Vec<PhotoAlbum>> {
-    let updated = query("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, UpdatedAt FROM PhotoAlbum WHERE UserId = ? AND UpdatedAt > ?")
+    let updated = query("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, PrivacyPreview, UpdatedAt FROM PhotoAlbum WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(newer_than)
         .fetch_all(pool.as_ref())
@@ -128,7 +128,7 @@ pub async fn get_photo_albums_by_ids(pool: &DatabasePool, album_ids: &Vec<PhotoA
         return Ok(vec![]);
     }
     let placeholders = album_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
-    let sql = format!("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, UpdatedAt FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
+    let sql = format!("SELECT ID, UserId, MemberId, Sort, Name, Description, PhotoUrls, PrivacyPreview, UpdatedAt FROM PhotoAlbum WHERE ID IN ({placeholders}) AND UserId = ?");
     let mut query = query(assert_sql_safe(sql));
     for id in album_ids {
         query = query.bind(id);
@@ -212,15 +212,6 @@ pub async fn edit_photo_album<'a, E: DatabaseExecutor<'a>>(executor: E, album: &
     Ok(())
 }
 
-pub async fn get_photo_album_owner(pool: &DatabasePool, album_id: PhotoAlbumId) -> DatabaseResult<Option<UserId>> {
-    let owner = query("SELECT UserId FROM PhotoAlbum WHERE ID = ?")
-        .bind(album_id)
-        .fetch_optional(pool.as_ref())
-        .await?;
-
-    Ok(owner.map(|row| row.get("UserId")))
-}
-
 fn album(row: MySqlRow) -> Result<PhotoAlbum, serde_json::Error> {
     let photo_urls = row.get("PhotoUrls");
     let photo_urls = deserialize_photo_urls(&photo_urls)?;
@@ -231,6 +222,7 @@ fn album(row: MySqlRow) -> Result<PhotoAlbum, serde_json::Error> {
     let sort = row.get("Sort");
     let name = row.get("Name");
     let description = row.get("Description");
+    let privacy_preview = row.get("PrivacyPreview");
     let updated_at = row.get("UpdatedAt");
 
     Ok(PhotoAlbum {
@@ -241,6 +233,7 @@ fn album(row: MySqlRow) -> Result<PhotoAlbum, serde_json::Error> {
         name,
         description,
         photo_urls,
+        privacy_preview,
         updated_at,
     })
 }

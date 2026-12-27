@@ -12,7 +12,7 @@ use crate::model::member::MemberId;
 
 const MAX_FRONT_TEXT_LENGTH: usize = 127;
 
-pub async fn fill_front_text(pool: &DatabasePool, viewer: UserId, users: Vec<(UserInfo, u16)>) -> DatabaseResult<Vec<Friend>> {
+pub async fn fill_front_text(pool: &DatabasePool, viewer: UserId, users: Vec<(UserInfo, Option<String>, u16)>) -> DatabaseResult<Vec<Friend>> {
     if users.is_empty() {
         return Ok(vec![]);
     }
@@ -28,14 +28,14 @@ SELECT DISTINCT f.UserId, m.Name FROM Front f JOIN Member m ON m.ID = f.MemberId
 "#);
 
     let mut args = MySqlArguments::default();
-    for (user, _) in &users {
+    for (user, _, _) in &users {
         args.add(user.id).map_err(|e| anyhow!("{:?}", e))?;
     }
     let statement = pool.prepare(assert_sql_safe(sql)).await?;
     let front = statement.query_with(args).bind(viewer).fetch_all(pool.as_ref()).await?;
 
     let map: HashMap<UserId, Vec<String>> = list_to_map(&front, "UserId", "Name", users.len());
-    Ok(users.into_iter().map(|(user, sort)| {
+    Ok(users.into_iter().map(|(user, privacy_preview, sort)| {
         let front_text = map.get(&user.id).map(|list| list.join(", "))
             .map(|mut front_text| {
                 if front_text.len() > MAX_FRONT_TEXT_LENGTH {
@@ -47,6 +47,7 @@ SELECT DISTINCT f.UserId, m.Name FROM Front f JOIN Member m ON m.ID = f.MemberId
         Friend {
             front_text,
             sort,
+            privacy_preview,
             user,
         }
     }).collect())

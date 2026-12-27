@@ -100,6 +100,7 @@ impl Into<CustomField> for ImportCustomField {
             config: self.config,
             id: 0,
             user_id: 0,
+            privacy_preview: None,
             updated_at: Default::default()
         }
     }
@@ -143,6 +144,7 @@ impl Into<Folder> for ImportFolder {
             id: 0,
             user_id: 0,
             parent_id: None,
+            privacy_preview: None,
             created_at: Default::default(),
             updated_at: Default::default(),
         }
@@ -199,6 +201,7 @@ impl Into<Member> for ImportMember {
             id: 0,
             user_id: 0,
             folders: vec![],
+            privacy_preview: None,
             created_at: Default::default(),
             updated_at: Default::default(),
         }
@@ -294,6 +297,7 @@ impl Into<PhotoAlbum> for ImportPhotoAlbum {
             id: 0,
             user_id: 0,
             member_id: 0,
+            privacy_preview: None,
             updated_at: Default::default(),
         }
     }

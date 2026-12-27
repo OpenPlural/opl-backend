@@ -5,13 +5,13 @@ use crate::database::{DatabasePool, DatabaseResult};
 use crate::model::friend::{FriendRequest, FriendSettings, PERMISSION_LEVEL_NOTIFICATIONS};
 use crate::model::user::UserId;
 
-pub async fn get_sorted_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserId, u16)>> {
-    let friends = query("SELECT FriendId, Sort FROM Friend WHERE UserId = ?")
+pub async fn get_sorted_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserId, Option<String>, u16)>> {
+    let friends = query("SELECT FriendId, PrivacyPreview, Sort FROM Friend WHERE UserId = ?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
 
-    Ok(friends.into_iter().map(|row| (row.get("FriendId"), row.get("Sort"))).collect())
+    Ok(friends.into_iter().map(|row| (row.get("FriendId"), row.get("PrivacyPreview"), row.get("Sort"))).collect())
 }
 
 pub async fn get_notified_friend_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserId, bool)>> {

@@ -15,7 +15,7 @@ pub async fn get_folder_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseRes
 }
 
 pub async fn get_updated_folders(pool: &DatabasePool, user_id: UserId, since: &DateTime<Utc>) -> DatabaseResult<Vec<Folder>> {
-    let updated = query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ? AND UpdatedAt > ?")
+    let updated = query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, PrivacyPreview, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(since)
         .fetch_all(pool.as_ref())
@@ -41,7 +41,7 @@ WHERE UserId = ? AND EXISTS (
             .fetch_all(pool.as_ref())
             .await?
     } else {
-        query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ?")
+        query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, PrivacyPreview, CreatedAt, UpdatedAt FROM Folder WHERE UserId = ?")
             .bind(user_id)
             .fetch_all(pool.as_ref())
             .await?
@@ -68,7 +68,7 @@ WHERE ID = ? AND UserId = ? AND EXISTS (
             .fetch_optional(pool.as_ref())
             .await?
     } else {
-        query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE ID = ? AND UserId = ?")
+        query("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, PrivacyPreview, CreatedAt, UpdatedAt FROM Folder WHERE ID = ? AND UserId = ?")
             .bind(folder_id)
             .bind(user_id)
             .fetch_optional(pool.as_ref())
@@ -83,7 +83,7 @@ pub async fn get_folders_by_ids(pool: &DatabasePool, folder_ids: &Vec<FolderId>,
         return Ok(vec![]);
     }
     let placeholders = folder_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
-    let sql = format!("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, CreatedAt, UpdatedAt FROM Folder WHERE ID IN ({placeholders}) AND UserId = ?");
+    let sql = format!("SELECT ID, UserId, ParentId, Sort, Name, Description, Emoji, Color, PrivacyPreview, CreatedAt, UpdatedAt FROM Folder WHERE ID IN ({placeholders}) AND UserId = ?");
     let mut query = query(assert_sql_safe(sql));
     for id in folder_ids {
         query = query.bind(id);
@@ -164,15 +164,6 @@ pub async fn edit_folder<'a, E: DatabaseExecutor<'a>>(executor: E, folder: &Fold
     Ok(())
 }
 
-pub async fn get_folder_owner(pool: &DatabasePool, folder_id: FolderId) -> DatabaseResult<Option<UserId>> {
-    let owner = query("SELECT UserId FROM Folder WHERE ID = ?")
-        .bind(folder_id)
-        .fetch_optional(pool.as_ref())
-        .await?;
-
-    Ok(owner.map(|row| row.get("UserId")))
-}
-
 fn folder(row: MySqlRow) -> Folder {
     let id = row.get("ID");
     let user_id = row.get("UserId");
@@ -182,6 +173,7 @@ fn folder(row: MySqlRow) -> Folder {
     let description = row.get("Description");
     let emoji = row.get("Emoji");
     let color = row.get("Color");
+    let privacy_preview = row.try_get("PrivacyPreview").unwrap_or_default();
     let created_at = row.get("CreatedAt");
     let updated_at = row.get("UpdatedAt");
 
@@ -194,6 +186,7 @@ fn folder(row: MySqlRow) -> Folder {
         description,
         emoji,
         color,
+        privacy_preview,
         created_at,
         updated_at,
     }

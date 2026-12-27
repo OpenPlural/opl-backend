@@ -17,9 +17,9 @@ mod cdn_extract;
 use crate::database::DatabasePool;
 use crate::middleware::authenticator_mw;
 use crate::web::api::folder::{create_folder, delete_folder, edit_folder, get_folder, get_folder_privacy, get_folders, set_folder_privacy};
-use crate::web::api::friend::{accept_friend_request, cancel_friend_request, decline_friend_request, get_friend_privacy, get_friends, get_incoming_friend_requests, get_outgoing_friend_requests, get_settings, send_friend_request, unfriend, update_settings};
+use crate::web::api::friend::{accept_friend_request, cancel_friend_request, decline_friend_request, get_friend_privacy, get_friends, get_incoming_friend_requests, get_outgoing_friend_requests, get_settings, send_friend_request, set_friend_privacy, unfriend, update_settings};
 use crate::web::api::front::{add_front_entry, delete_front_entry, edit_front_entry, get_front_entries, get_front_entry, get_front_history, get_front_history_by_date_range};
-use crate::web::api::member::{create_member, create_member_board_message, create_member_note, create_photo_album, delete_member, delete_member_board_message, delete_member_note, delete_photo_album, delete_photo_album_by_id, edit_member, edit_member_board_message, edit_member_folders, edit_member_note, edit_photo_album, get_member, get_member_board_messages, get_member_field_values, get_member_fields, get_member_front_entry, get_member_front_history, get_member_gallery, get_member_notes, get_member_privacy, get_members, get_photo_album_privacy};
+use crate::web::api::member::{create_member, create_member_board_message, create_member_note, create_photo_album, delete_member, delete_member_board_message, delete_member_note, delete_photo_album, delete_photo_album_by_id, edit_member, edit_member_board_message, edit_member_folders, edit_member_note, edit_photo_album, get_member, get_member_board_messages, get_member_field_values, get_member_fields, get_member_front_entry, get_member_front_history, get_member_gallery, get_member_notes, get_member_privacy, get_members, get_photo_album_privacy, set_member_privacy, set_photo_album_privacy};
 use crate::web::api::session::{get_sessions, initialize_virtual_session, invalidate_current_session, invalidate_session};
 use crate::web::api::sync::sync;
 use crate::web::api::user::{change_badge_visibility, change_friend_code, change_visible_badges, edit_user, get_self_user, get_user, get_username};
@@ -48,12 +48,12 @@ use crate::web::api::apikey::{create_api_key, delete_api_key, get_api_keys};
 use crate::web::api::cdn::{get_avatar, upload_avatar};
 use crate::web::api::chat::{create_chat_channel, create_chat_message, delete_chat_channel, delete_chat_message, edit_chat_channel, edit_chat_message, get_chat_channel, get_chat_channels, get_chat_messages};
 use crate::web::api::export::export;
-use crate::web::api::fields::{clear_field_value, create_field, create_field_value, delete_field, edit_field, get_field, get_field_privacy, get_field_value, get_field_values, get_fields, get_specific_field_values, update_field_value};
+use crate::web::api::fields::{clear_field_value, create_field, create_field_value, delete_field, edit_field, get_field, get_field_privacy, get_field_value, get_field_values, get_fields, get_specific_field_values, set_field_privacy, update_field_value};
 use crate::web::api::import::import;
 use crate::web::api::notification::{subscribe_web_push, subscribe_fcm};
 use crate::web::api::pluralkit::{get_pk_config, sync_pk, update_pk_config};
 use crate::web::api::poll::{create_poll, create_poll_answer, delete_poll, delete_poll_answer, edit_poll, edit_poll_answer, get_poll, get_poll_answers, get_polls};
-use crate::web::api::privacy::{add_privacy_bucket_custom_field, add_privacy_bucket_folder, add_privacy_bucket_friend, add_privacy_bucket_member, add_privacy_bucket_photo_album, create_privacy_bucket, delete_privacy_bucket, edit_privacy_bucket, edit_privacy_bucket_members, get_privacy_bucket, get_privacy_buckets, remove_privacy_bucket_custom_field, remove_privacy_bucket_folder, remove_privacy_bucket_friend, remove_privacy_bucket_member, remove_privacy_bucket_photo_album, reorder_privacy_buckets};
+use crate::web::api::privacy::{add_privacy_bucket_friend, create_privacy_bucket, delete_privacy_bucket, edit_privacy_bucket, edit_privacy_bucket_members, get_privacy_bucket, get_privacy_buckets, remove_privacy_bucket_friend, reorder_privacy_buckets};
 use crate::web::api::sync_v2::{sync_front, sync_v2};
 
 #[derive(Clone)]
@@ -178,6 +178,7 @@ async fn main() -> std::io::Result<()> {
                                     .service(update_field_value)
                                     .service(clear_field_value)
                                     .service(get_field_privacy)
+                                    .service(set_field_privacy)
                             )
                             .service(
                                 scope("/folder")
@@ -202,6 +203,7 @@ async fn main() -> std::io::Result<()> {
                                     .service(get_settings)
                                     .service(update_settings)
                                     .service(get_friend_privacy)
+                                    .service(set_friend_privacy)
                             )
                             .service(
                                 scope("/front")
@@ -243,7 +245,9 @@ async fn main() -> std::io::Result<()> {
                                     .service(delete_photo_album_by_id)
                                     .service(edit_photo_album)
                                     .service(get_photo_album_privacy)
+                                    .service(set_photo_album_privacy)
                                     .service(get_member_privacy)
+                                    .service(set_member_privacy)
                             )
                             .service(
                                 scope("/notification")
@@ -276,15 +280,7 @@ async fn main() -> std::io::Result<()> {
                                     .service(delete_privacy_bucket)
                                     .service(edit_privacy_bucket)
                                     .service(reorder_privacy_buckets)
-                                    .service(add_privacy_bucket_folder)
-                                    .service(add_privacy_bucket_member)
-                                    .service(add_privacy_bucket_custom_field)
-                                    .service(add_privacy_bucket_photo_album)
                                     .service(add_privacy_bucket_friend)
-                                    .service(remove_privacy_bucket_folder)
-                                    .service(remove_privacy_bucket_member)
-                                    .service(remove_privacy_bucket_custom_field)
-                                    .service(remove_privacy_bucket_photo_album)
                                     .service(remove_privacy_bucket_friend)
                                     .service(edit_privacy_bucket_members)
                             )

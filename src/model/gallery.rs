@@ -21,6 +21,8 @@ pub struct PhotoAlbum {
     pub description: Option<String>,
     #[serde(rename = "photoUrls")]
     pub photo_urls: Option<Vec<String>>,
+    #[serde(rename = "privacyPreview")]
+    pub privacy_preview: Option<String>,
     #[serde(rename = "updatedAt", default)]
     pub updated_at: DateTime<Utc>,
 }

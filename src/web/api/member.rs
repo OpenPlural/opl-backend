@@ -9,9 +9,11 @@ use crate::model::{IdResponse, PageQuery, Validator};
 use crate::web::{not_found, ok, ok_none, validation_error, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Json, Path, Query};
-use actix_web::{delete, get, patch, put, HttpRequest};
+use actix_web::{delete, get, patch, put, HttpRequest, post};
+use serde_json::json;
 use crate::model::member_board::{MemberBoardMessage, MemberBoardMessageId};
 use crate::model::member_note::{MemberNote, MemberNoteId};
+use crate::model::privacy::PrivacyBucketId;
 
 #[get("/")]
 pub async fn get_members(req: HttpRequest, data: Data<AppState>, query: Query<UserFilter>) -> WebResult {
@@ -327,14 +329,28 @@ pub async fn edit_photo_album(req: HttpRequest, data: Data<AppState>, path: Path
     ok_none()
 }
 
-#[get("/{memberId}/gallery/{albumId}/privacy")]
-pub async fn get_photo_album_privacy(req: HttpRequest, data: Data<AppState>, path: Path<(MemberId, PhotoAlbumId)>) -> WebResult {
+#[get("/gallery/{id}/privacy")]
+pub async fn get_photo_album_privacy(req: HttpRequest, data: Data<AppState>, path: Path<PhotoAlbumId>) -> WebResult {
     let token = get_token(&req).unwrap();
 
-    let (_, album_id) = path.into_inner();
+    let album_id = path.into_inner();
 
     let buckets = crate::database::privacy::get_photo_album_privacy_buckets(&data.pool, album_id, token.user_id).await.map_err(to_web_error)?;
     ok(buckets)
+}
+
+#[post("/gallery/{id}/privacy")]
+pub async fn set_photo_album_privacy(req: HttpRequest, data: Data<AppState>, path: Path<PhotoAlbumId>, body: Json<Vec<PrivacyBucketId>>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let album_id = path.into_inner();
+
+    let body = body.into_inner();
+    let preview = crate::database::privacy::set_photo_album_privacy(&data.pool, token.user_id, album_id, body).await.map_err(to_web_error)?;
+    ok(json!({
+        "preview": preview,
+    }))
 }
 
 #[get("/{id}/privacy")]
@@ -345,4 +361,18 @@ pub async fn get_member_privacy(req: HttpRequest, data: Data<AppState>, path: Pa
 
     let buckets = crate::database::privacy::get_member_privacy_buckets(&data.pool, member_id, token.user_id).await.map_err(to_web_error)?;
     ok(buckets)
+}
+
+#[post("/{id}/privacy")]
+pub async fn set_member_privacy(req: HttpRequest, data: Data<AppState>, path: Path<MemberId>, body: Json<Vec<PrivacyBucketId>>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let member_id = path.into_inner();
+
+    let body = body.into_inner();
+    let preview = crate::database::privacy::set_member_privacy(&data.pool, token.user_id, member_id, body).await.map_err(to_web_error)?;
+    ok(json!({
+        "preview": preview,
+    }))
 }
