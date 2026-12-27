@@ -5,8 +5,10 @@ use crate::model::{IdResponse, Validator};
 use crate::web::{not_found, ok, ok_none, validation_error, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Json, Path};
-use actix_web::{delete, get, patch, put, HttpRequest};
+use actix_web::{delete, get, patch, put, HttpRequest, post};
+use serde_json::json;
 use crate::error::WebError;
+use crate::model::privacy::PrivacyBucketId;
 
 #[get("/")]
 pub async fn get_fields(req: HttpRequest, data: Data<AppState>) -> WebResult {
@@ -153,4 +155,18 @@ pub async fn get_field_privacy(req: HttpRequest, data: Data<AppState>, path: Pat
 
     let buckets = crate::database::privacy::get_custom_field_privacy_buckets(&data.pool, field_id, token.user_id).await.map_err(to_web_error)?;
     ok(buckets)
+}
+
+#[post("/{id}/privacy")]
+pub async fn set_field_privacy(req: HttpRequest, data: Data<AppState>, path: Path<CustomFieldId>, body: Json<Vec<PrivacyBucketId>>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let field_id = path.into_inner();
+
+    let body = body.into_inner();
+    let preview = crate::database::privacy::set_custom_field_privacy(&data.pool, token.user_id, field_id, body).await.map_err(to_web_error)?;
+    ok(json!({
+        "preview": preview,
+    }))
 }

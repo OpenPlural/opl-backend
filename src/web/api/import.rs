@@ -102,6 +102,7 @@ pub async fn import(req: HttpRequest, data: Data<AppState>, body: Json<Import>) 
                             crate::database::privacy::add_privacy_bucket_custom_field(transaction.as_mut(), *bucket_id, token.user_id, actual_id).await.map_err(to_web_error)?;
                         }
                     }
+                    crate::database::privacy::recompute_custom_field_privacy_preview(transaction.as_mut(), token.user_id, actual_id).await.map_err(to_web_error)?;
                 }
             }
             Some(field_mapping)
@@ -130,6 +131,7 @@ pub async fn import(req: HttpRequest, data: Data<AppState>, body: Json<Import>) 
                             crate::database::privacy::add_privacy_bucket_folder(transaction.as_mut(), *bucket_id, token.user_id, actual_id).await.map_err(to_web_error)?;
                         }
                     }
+                    crate::database::privacy::recompute_folder_privacy_preview(transaction.as_mut(), token.user_id, actual_id).await.map_err(to_web_error)?;
                 }
             }
             for (_, (folder_id, parent_id)) in &folder_mapping {
@@ -167,6 +169,7 @@ pub async fn import(req: HttpRequest, data: Data<AppState>, body: Json<Import>) 
                             crate::database::privacy::add_privacy_bucket_member(transaction.as_mut(), *bucket_id, token.user_id, actual_id).await.map_err(to_web_error)?;
                         }
                     }
+                    crate::database::privacy::recompute_member_privacy_preview(transaction.as_mut(), token.user_id, actual_id).await.map_err(to_web_error)?;
                 }
 
                 if let Some(field_mapping) = &field_mapping {
@@ -257,6 +260,7 @@ pub async fn import(req: HttpRequest, data: Data<AppState>, body: Json<Import>) 
                                     crate::database::privacy::add_privacy_bucket_photo_album(transaction.as_mut(), *bucket_id, token.user_id, album_id).await.map_err(to_web_error)?;
                                 }
                             }
+                            crate::database::privacy::recompute_photo_album_privacy_preview(transaction.as_mut(), token.user_id, album_id).await.map_err(to_web_error)?;
                         }
                     }
                 }

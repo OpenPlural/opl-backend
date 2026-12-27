@@ -8,22 +8,24 @@ use crate::web::{ok, ok_none, validation_error, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Json, Path};
 use actix_web::{delete, get, patch, post, put, HttpRequest};
+use serde_json::json;
 use uuid::Uuid;
 use crate::database::front::fill_front_text;
 use crate::database::user::get_users_by_ids;
+use crate::model::privacy::PrivacyBucketId;
 
 #[get("/")]
 pub async fn get_friends(req: HttpRequest, data: Data<AppState>) -> WebResult {
     let token = get_token(&req).unwrap();
 
     let sorted_friends = get_sorted_friend_ids(&data.pool, token.user_id).await.map_err(to_web_error)?;
-    let friends: Vec<UserId> = sorted_friends.iter().map(|(id, _)| *id).collect();
+    let friends: Vec<UserId> = sorted_friends.iter().map(|(id, _, _)| *id).collect();
     let friends = get_users_by_ids(&data.pool, &friends).await.map_err(to_web_error)?;
     let friends = friends.into_iter().map(|user| {
-        let sort = sorted_friends.iter()
-            .find(|(id, _)| *id == user.id)
-            .map_or_default(|(_, sort)| *sort);
-        (user, sort)
+        let (privacy_preview, sort) = sorted_friends.iter()
+            .find(|(id, _, _)| *id == user.id)
+            .map_or_default(|(_, privacy_preview, sort)| (privacy_preview.clone(), *sort));
+        (user, privacy_preview, sort)
     }).collect();
     let friends = fill_front_text(&data.pool, token.user_id, friends).await.map_err(to_web_error)?;
     ok(friends)
@@ -167,4 +169,18 @@ pub async fn get_friend_privacy(req: HttpRequest, data: Data<AppState>, path: Pa
 
     let buckets = crate::database::privacy::get_friend_privacy_buckets(&data.pool, friend_id, token.user_id).await.map_err(to_web_error)?;
     ok(buckets)
+}
+
+#[post("/{id}/privacy")]
+pub async fn set_friend_privacy(req: HttpRequest, data: Data<AppState>, path: Path<UserId>, body: Json<Vec<PrivacyBucketId>>) -> WebResult {
+    let token = get_token(&req).unwrap();
+    token.require_write()?;
+
+    let friend_id = path.into_inner();
+
+    let body = body.into_inner();
+    let preview = crate::database::privacy::set_friend_privacy(&data.pool, token.user_id, friend_id, body).await.map_err(to_web_error)?;
+    ok(json!({
+        "preview": preview,
+    }))
 }

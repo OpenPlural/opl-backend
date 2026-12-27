@@ -33,6 +33,7 @@ pub type DatabaseConnection = MySqlConnection;
 pub type DatabaseTransaction<'a> = Transaction<'a, MySql>;
 pub type DatabasePool = Arc<MySqlPool>;
 pub type DatabaseResult<T> = Result<T, anyhow::Error>;
+pub type DatabaseRow = MySqlRow;
 pub trait DatabaseExecutor<'a> = Executor<'a, Database = MySql>;
 
 pub fn assert_sql_safe(s: String) -> SqlStr {

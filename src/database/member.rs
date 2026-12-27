@@ -16,7 +16,7 @@ pub async fn get_member_ids(pool: &DatabasePool, user_id: UserId) -> DatabaseRes
 }
 
 pub async fn get_updated_members(pool: &DatabasePool, user_id: UserId, since: &DateTime<Utc>) -> DatabaseResult<Vec<Member>> {
-    let updated = query("SELECT ID, UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE UserId = ? AND UpdatedAt > ?")
+    let updated = query("SELECT ID, UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, PrivacyPreview, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE UserId = ? AND UpdatedAt > ?")
         .bind(user_id)
         .bind(since)
         .fetch_all(pool.as_ref())
@@ -67,7 +67,7 @@ WHERE UserId = ? AND EXISTS (
             .fetch_all(pool.as_ref())
             .await?
     } else {
-        query("SELECT UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, CreatedAt, UpdatedAt, Archived, Custom, ID FROM Member WHERE UserId = ?")
+        query("SELECT UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, PrivacyPreview, CreatedAt, UpdatedAt, Archived, Custom, ID FROM Member WHERE UserId = ?")
             .bind(user_id)
             .fetch_all(pool.as_ref())
             .await?
@@ -136,7 +136,7 @@ WHERE ID = ? AND UserId = ? AND EXISTS (
             .fetch_optional(pool.as_ref())
             .await?
     } else {
-        query("SELECT UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE ID = ? AND UserId = ?")
+        query("SELECT UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, PrivacyPreview, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE ID = ? AND UserId = ?")
             .bind(member_id)
             .bind(user_id)
             .fetch_optional(pool.as_ref())
@@ -179,7 +179,7 @@ pub async fn get_members_by_ids(pool: &DatabasePool, member_ids: &Vec<MemberId>,
         return Ok(vec![]);
     }
     let placeholders = member_ids.iter().map(|_| "?").collect::<Vec<&str>>().join(", ");
-    let sql = format!("SELECT ID, UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE ID IN ({placeholders}) AND UserId = ?");
+    let sql = format!("SELECT ID, UserId, PkId, Sort, Name, Pronouns, AvatarUrl, Description, Color, PrivacyPreview, CreatedAt, UpdatedAt, Archived, Custom FROM Member WHERE ID IN ({placeholders}) AND UserId = ?");
     let mut query = query(assert_sql_safe(sql));
     for id in member_ids {
         query = query.bind(id);
@@ -328,15 +328,6 @@ pub async fn add_member_folder<'a, E: DatabaseExecutor<'a>>(executor: E, member_
     Ok(())
 }
 
-pub async fn get_member_owner(pool: &DatabasePool, member_id: MemberId) -> DatabaseResult<Option<UserId>> {
-    let owner = query("SELECT UserId FROM Member WHERE ID = ?")
-        .bind(member_id)
-        .fetch_optional(pool.as_ref())
-        .await?;
-
-    Ok(owner.map(|row| row.get("UserId")))
-}
-
 pub async fn verify_member_owners(pool: &DatabasePool, member_ids: &Vec<MemberId>, user_id: UserId) -> DatabaseResult<bool> {
     if member_ids.is_empty() {
         return Ok(true);
@@ -363,6 +354,7 @@ fn member(row: MySqlRow, id: MemberId, folders: Vec<FolderId>) -> Member {
     let avatar = row.get("AvatarUrl");
     let description = row.get("Description");
     let color = row.get("Color");
+    let privacy_preview = row.try_get("PrivacyPreview").unwrap_or_default();
     let created_at = row.get("CreatedAt");
     let updated_at = row.get("UpdatedAt");
     let archived = row.get("Archived");
@@ -380,6 +372,7 @@ fn member(row: MySqlRow, id: MemberId, folders: Vec<FolderId>) -> Member {
         color,
         archived,
         custom,
+        privacy_preview,
         created_at,
         updated_at,
         folders,

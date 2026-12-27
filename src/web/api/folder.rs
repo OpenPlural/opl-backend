@@ -7,6 +7,7 @@ use crate::web::{not_found, ok, ok_none, validation_error, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Json, Path, Query};
 use actix_web::{delete, get, patch, post, put, HttpRequest};
+use serde_json::json;
 use crate::model::{IdResponse, Validator};
 use crate::model::privacy::PrivacyBucketId;
 
@@ -102,6 +103,8 @@ pub async fn set_folder_privacy(req: HttpRequest, data: Data<AppState>, path: Pa
     let folder_id = path.into_inner();
 
     let body = body.into_inner();
-    crate::database::privacy::set_folder_privacy(&data.pool, folder_id, token.user_id, body).await.map_err(to_web_error)?;
-    ok_none()
+    let preview = crate::database::privacy::set_folder_privacy(&data.pool, token.user_id, folder_id, body).await.map_err(to_web_error)?;
+    ok(json!({
+        "preview": preview,
+    }))
 }

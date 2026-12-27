@@ -26,6 +26,8 @@ pub struct Member {
     pub archived: bool,
     #[serde(default)]
     pub custom: bool,
+    #[serde(rename = "privacyPreview", skip_deserializing)]
+    pub privacy_preview: Option<String>,
     #[serde(rename = "createdAt", skip_deserializing)]
     pub created_at: DateTime<Utc>,
     #[serde(rename = "updatedAt", default)]

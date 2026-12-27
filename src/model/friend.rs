@@ -35,6 +35,8 @@ pub struct FriendRequest {
 #[derive(Debug, Serialize)]
 pub struct Friend {
     pub user: UserInfo,
+    #[serde(rename = "privacyPreview")]
+    pub privacy_preview: Option<String>,
     pub sort: u16,
     #[serde(rename = "frontText")]
     pub front_text: Option<String>,

@@ -67,6 +67,7 @@ pub async fn pull(pool: &DatabasePool, token: &str, user_id: UserId, members: Ve
                 color: pk_member.color.map(|c| convert_hex_code_to_color(&c)).unwrap_or(16777215),
                 archived: false,
                 custom: false,
+                privacy_preview: None,
                 created_at: Default::default(),
                 updated_at: Default::default(),
                 folders: vec![],

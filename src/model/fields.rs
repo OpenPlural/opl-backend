@@ -21,6 +21,8 @@ pub struct CustomField {
     #[serde(rename = "dataType")]
     pub data_type: CustomFieldDataType,
     pub config: Option<String>,
+    #[serde(rename = "privacyPreview")]
+    pub privacy_preview: Option<String>,
     #[serde(rename = "updatedAt", default)]
     pub updated_at: DateTime<Utc>,
 }
