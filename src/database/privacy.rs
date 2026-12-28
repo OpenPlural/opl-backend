@@ -255,8 +255,9 @@ async fn recompute_privacy_preview(tx: &mut DatabaseConnection, user_id: UserId,
 
     let mut emojis: Vec<String> = emojis.into_iter().filter_map(|row| row.get("Emoji")).collect();
     let emojis = if emojis.len() > MAX_PRIVACY_PREVIEW_LENGTH {
+        let len = emojis.len();
         emojis.truncate(MAX_PRIVACY_PREVIEW_LENGTH);
-        format!("{}+{}", emojis.join(""), emojis.len() - MAX_PRIVACY_PREVIEW_LENGTH)
+        format!("{}+{}", emojis.join(""), len - MAX_PRIVACY_PREVIEW_LENGTH)
     } else {
         emojis.join("")
     };
