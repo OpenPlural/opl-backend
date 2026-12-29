@@ -32,9 +32,9 @@ pub async fn get_user_by_id(req: HttpRequest, data: Data<AppState>, id: Path<Use
         let front = crate::database::front::get_current_front_entries(&data.pool, user_id, None).await.map_err(to_web_error)?;
 
         let badges = crate::database::user::get_badges(&data.pool, user_id).await.map_err(to_web_error)?;
-        let badges = badges.into_iter().map(|(id, shown, information)| AdminUserBadge {
-            id,
-            shown,
+        let badges = badges.into_iter().map(|(badge, information)| AdminUserBadge {
+            id: badge.id,
+            shown: badge.shown,
             information,
         }).collect();
 
