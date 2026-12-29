@@ -3,6 +3,7 @@ use crate::model::user::{UserId, UserInfo};
 use crate::model::validate_string_length;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use crate::model::badge::UserBadge;
 
 const MIN_NAME_LENGTH: usize = 3;
 const MAX_NAME_LENGTH: usize = 50;
@@ -96,4 +97,5 @@ pub struct AccountInfo {
     #[serde(rename = "friendCode")]
     pub friend_code: String,
     pub user: UserInfo,
+    pub badges: Vec<UserBadge>,
 }

@@ -4,6 +4,7 @@ use crate::web::{not_found, ok, ok_none, ok_none_unauth, WebResult};
 use crate::AppState;
 use actix_web::web::{Data, Path};
 use actix_web::{delete, get, HttpRequest};
+use crate::database::user::get_badges;
 use crate::error::WebError;
 use crate::model::auth::AccountInfo;
 use crate::model::session::SessionId;
@@ -51,12 +52,15 @@ pub async fn initialize_virtual_session(req: HttpRequest, data: Data<AppState>) 
 
     if let Some((user, friend_code)) = crate::database::user::get_user_by_id(&data.pool, token.user_id, true).await.map_err(to_web_error)? {
         let created_at = crate::database::user::get_user_creation_date(&data.pool, token.user_id).await.map_err(to_web_error)?;
+        let badges = get_badges(&data.pool, user.id).await.map_err(to_web_error)?;
+        let badges = badges.into_iter().map(|(badge, _)| badge).collect();
 
         ok(AccountInfo {
             session: None,
             created_at: created_at.unwrap(),
             friend_code,
             user,
+            badges,
         })
     } else {
         not_found()

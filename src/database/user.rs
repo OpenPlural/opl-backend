@@ -74,11 +74,14 @@ pub async fn login(pool: &DatabasePool, device_name: &str, user_name: &str, pass
             let friend_code = friend_code.simple().to_string();
             let email = user.get("Email");
             let user = user_info(user, email);
+            let badges = get_badges(pool, user.id).await.map_err(to_web_error)?;
+            let badges = badges.into_iter().map(|(badge, _)| badge).collect();
             return Ok((AccountInfo {
                 session: Some(token_id),
                 created_at,
                 friend_code,
                 user,
+                badges,
             }, token));
         } else {
             query("UPDATE User SET WrongPasswordEntries=WrongPasswordEntries+1 WHERE ID=?")
