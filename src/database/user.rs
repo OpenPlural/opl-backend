@@ -8,7 +8,7 @@ use sqlx::mysql::{MySqlArguments, MySqlRow};
 use sqlx::{query, Arguments, Executor, Row, Statement};
 use uuid::Uuid;
 use crate::error::WebError;
-use crate::model::badge::BadgeId;
+use crate::model::badge::{BadgeId, UserBadge};
 
 pub async fn register(pool: &DatabasePool, user_name: &str, password: &str, system: bool) -> DatabaseResult<bool> {
     let user = query("SELECT 1 FROM User WHERE Name=?")
@@ -301,17 +301,20 @@ pub async fn get_friend_code(pool: &DatabasePool, user_id: UserId) -> DatabaseRe
     }))
 }
 
-pub async fn get_badges(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(BadgeId, bool, Option<String>)>> {
+pub async fn get_badges(pool: &DatabasePool, user_id: UserId) -> DatabaseResult<Vec<(UserBadge, Option<String>)>> {
     let badges = query("SELECT BadgeId, Shown, Information FROM Badge WHERE UserId=?")
         .bind(user_id)
         .fetch_all(pool.as_ref())
         .await?;
 
     Ok(badges.into_iter().map(|row| {
-        let badge_id = row.get("BadgeId");
+        let id = row.get("BadgeId");
         let shown = row.get("Shown");
         let info = row.get("Information");
-        (badge_id, shown, info)
+        (UserBadge {
+            id,
+            shown,
+        }, info)
     }).collect())
 }
 

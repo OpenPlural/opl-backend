@@ -134,10 +134,7 @@ async fn sync_all(pool: &DatabasePool, user: UserInfo, friend_code: String, body
     let (created_front, server_front) = do_sync_front(pool, Some(transaction), user.id, body.front).await?;
 
     let badges = crate::database::user::get_badges(pool, user.id).await?;
-    let badges = badges.into_iter().map(|(id, shown, _)| UserBadge {
-        id,
-        shown,
-    }).collect();
+    let badges = badges.into_iter().map(|(badge, _)| badge).collect();
 
     Ok(SyncResponse {
         time,

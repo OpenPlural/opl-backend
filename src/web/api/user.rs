@@ -64,9 +64,9 @@ pub async fn get_user(req: HttpRequest, data: Data<AppState>, path: Path<UserId>
             (None, None, None, None)
         };
         let badges = crate::database::user::get_badges(&data.pool, user_id).await.map_err(to_web_error)?;
-        let badges = badges.into_iter().filter_map(|(id, shown, _)| {
-            if shown {
-                Some(id)
+        let badges = badges.into_iter().filter_map(|(badge, _)| {
+            if badge.shown {
+                Some(badge.id)
             } else {
                 None
             }
