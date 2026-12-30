@@ -26,7 +26,7 @@ use crate::web::api::user::{change_badge_visibility, change_friend_code, change_
 use crate::web::auth::{change_password, delete_account, login, register, reset_password};
 use crate::web::version::{app_update, version};
 use actix_web::dev::Service;
-use actix_web::web::{scope, Data, PayloadConfig};
+use actix_web::web::{scope, Data, PayloadConfig, JsonConfig};
 use actix_web::{App, HttpServer};
 use sqlx::mysql::MySqlConnectOptions;
 use sqlx::{migrate, MySqlPool};
@@ -217,6 +217,7 @@ async fn main() -> std::io::Result<()> {
                             )
                             .service(
                                 scope("/import")
+                                    .app_data(JsonConfig::default().limit(52428800))
                                     .service(import)
                             )
                             .service(
@@ -310,6 +311,7 @@ async fn main() -> std::io::Result<()> {
                         scope("/v2")
                             .service(
                                 scope("/sync")
+                                    .app_data(JsonConfig::default().limit(52428800))
                                     .service(sync_v2)
                                     .service(sync_front)
                             )
